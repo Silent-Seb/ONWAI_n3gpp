@@ -2,7 +2,7 @@
 //!
 //! With AES-CBC or NULL encryption the checksum is over the whole message up to the checksum itself. With AES-GCM the associated
 //! data is everything before the initialization vector; for a fragment that includes the Fragment Number and Total Fragments
-//! fields (**verify**: RFC 5282 is older than fragmentation and RFC 7383 does not restate the rule).
+//! fields (RFC 7383 does not restate RFC 5282 for them; Wireshark reads it the same way).
 
 use std::collections::BTreeMap;
 

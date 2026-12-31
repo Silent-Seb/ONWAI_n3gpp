@@ -1,5 +1,7 @@
 # Open items
 
+* No exchange with a second IKEv2 implementation has been run (strongSwan needs installing with administrator rights). Until then
+  the key schedule and AUTH rest on our reading of RFC 7296, cross-checked with a separate Python computation of the keys.
 * No capture of non-3GPP access exists yet (see [`verification.md`](verification.md)).
 * ONWAI_security marks its EAP-5G envelope **verify**. Layout and message identifiers agree with TS 24.502 clause 9.3.2; the mark can
   be removed there.
@@ -10,8 +12,6 @@
 ## Encrypted payloads
 
 * AES-GCM with an 8-octet ICV (transform 18) is not provided: the AES-GCM crate has no such tag size.
-* The associated data of an AES-GCM fragment includes the Fragment Number and Total Fragments fields; to confirm against another
-  implementation (RFC 7383 does not restate RFC 5282 for fragments).
 
 ## AUTH
 

@@ -1,6 +1,6 @@
 # Verification
 
-How the library is to be checked. Nothing has been checked yet; results are added here as they exist.
+How the library is checked. The levels are below, followed by what has been run.
 
 | level | what it shows | source |
 |---|---|---|
@@ -8,7 +8,7 @@ How the library is to be checked. Nothing has been checked yet; results are adde
 | published test vectors | the primitives are used correctly (HMAC, AES-GCM, Diffie-Hellman) | the RFCs that carry vectors |
 | round trips, property tests, fuzzing | nothing is lost and no input makes the code panic | this repository |
 | Wireshark | a second reading of the messages; with the keys, that our encrypted payloads and ESP packets open | `tshark` |
-| a second IKEv2 implementation, run as a black box | a whole exchange interoperates: keys, AUTH, ESP | to be set up, see below |
+| a second IKEv2 implementation, run as a black box | a whole exchange interoperates: keys, AUTH, ESP | not done |
 | captures from real equipment | what N3IWF, TNGF, ePDG and UEs really send | none yet |
 
 ## Limits known in advance
@@ -39,7 +39,7 @@ checked only for agreement between two pairs.
 ## Encrypted payloads
 
 One message for each of AES-CBC with HMAC-SHA2-256, AES-GCM and NULL encryption with HMAC-SHA1 was built with Python's
-`cryptography` and `hmac` and compared octet for octet. Fragments are checked only against our own opening.
+`cryptography` and `hmac` and compared octet for octet. For fragments see Wireshark below.
 
 ## AUTH
 
@@ -51,3 +51,15 @@ shared-key value is that of `sec-5gs`.
 
 One packet each for AES-CBC with HMAC-SHA2-256 (with and without extended sequence numbers), AES-GCM (both) and NULL encryption
 with HMAC-SHA1 was built with Python and compared octet for octet.
+
+## Wireshark
+
+TShark 4.6.9, given the keys in its IKEv2 decryption table and ESP SA table, was run over the capture of `onwai-n3gpp sample`:
+
+* every IKE Encrypted payload (AES-CBC with HMAC-SHA2-256) has a correct checksum and decrypts, and the two fragments reassemble;
+* the ESP packets with AES-CBC and with AES-GCM have correct ICVs and show the TCP and GRE inside;
+* it names the 5G_QOS_INFO, NAS_IP4_ADDRESS and NAS_TCP_PORT notifications the same way.
+
+A separate capture of IKE messages and fragments with AES-GCM-256 (12 and 16-octet ICVs) was accepted the same way. Wireshark
+shows the GRE packet as a possible keepalive because TS 24.502 sets its protocol type to zero, and has no dissector for EAP-5G;
+it does not check AUTH values.

@@ -75,7 +75,8 @@ One commit for each step. Each step ends with its tests and the gates below.
 - [x] **10. `n3-data`**: NAS envelope over TCP, GRE with QFI, inner IP headers.
 - [x] **11. Receive rules**: RFC 7296 error handling and the contents TS 24.502 and TS 24.302 require of each message.
 - [x] **12. Facade and tool**: `onwai-n3gpp decode | pcap`, opening captures with the keys.
-- [ ] **13. Verification against independent sources** (see [`docs/verification.md`](docs/verification.md)).
+- [x] **13. Verification against independent sources** (see [`docs/verification.md`](docs/verification.md)): Wireshark,
+  OpenSSL and Python; no second IKEv2 implementation yet.
 - [ ] **14. Hardening**: fuzz targets, property tests, documentation.
 
 Steps 1 to 8 give an IKEv2 and EAP library that can read a real attachment; 9 and 10 add the traffic inside it.
