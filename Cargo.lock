@@ -65,6 +65,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
+name = "n3-3gpp"
+version = "0.0.1"
+dependencies = [
+ "n3-ike",
+ "proptest",
+]
+
+[[package]]
 name = "n3-ike"
 version = "0.0.1"
 dependencies = [
@@ -84,6 +92,7 @@ dependencies = [
 name = "onwai-n3gpp"
 version = "0.0.1"
 dependencies = [
+ "n3-3gpp",
  "n3-ike",
 ]
 

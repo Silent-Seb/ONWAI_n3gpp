@@ -48,7 +48,7 @@ One commit for each step. Each step ends with its tests and the gates below.
   ([`docs/verification.md`](docs/verification.md)).
 - [x] **1. `n3-ike`**: header, payload chain with the critical bit, the payloads of RFC 7296. Unknown payloads stay as octets.
 - [x] **2. IKEv2 extensions**: MOBIKE, fragmentation, signature authentication, multiple authentication, EAP-only.
-- [ ] **3. `n3-3gpp`**: notify payloads and configuration attributes of TS 24.502 and TS 24.302.
+- [x] **3. `n3-3gpp`**: notify payloads and configuration attributes of TS 24.502 and TS 24.302.
 - [ ] **4. EAP-5G**: the four messages and the AN parameters; NAS messages through ONWAI_NAS.
 - [ ] **5. EAP for EPS**: the 3GPP attributes of EAP-AKA and EAP-AKA', EAP-3GPP-LimitedService.
 - [ ] **6. Keys**: transforms, Diffie-Hellman (MODP, ECP, X25519), SKEYSEED, SK_*, KEYMAT, rekeying.

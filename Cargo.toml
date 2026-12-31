@@ -15,6 +15,7 @@ publish = false
 
 [workspace.dependencies]
 n3-ike = { path = "crates/n3-ike" }
+n3-3gpp = { path = "crates/n3-3gpp" }
 # external crates are added as each step starts using them
 proptest = { version = "1", default-features = false, features = ["std"] }
 

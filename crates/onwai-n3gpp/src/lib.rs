@@ -3,4 +3,5 @@
 //! The facade over the other crates of the repository; see the README for what exists.
 #![forbid(unsafe_code)]
 
+pub use n3_3gpp;
 pub use n3_ike;

@@ -1,0 +1,21 @@
+[package]
+name = "n3-3gpp"
+description = "3GPP notify payloads and configuration attributes of IKEv2 (TS 24.502, TS 24.302)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[dependencies]
+n3-ike.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

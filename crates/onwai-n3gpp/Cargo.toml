@@ -15,4 +15,5 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+n3-3gpp.workspace = true
 n3-ike.workspace = true
