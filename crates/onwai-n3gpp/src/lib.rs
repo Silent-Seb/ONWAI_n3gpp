@@ -50,6 +50,7 @@
 //! ```
 #![forbid(unsafe_code)]
 
+pub mod nas;
 pub mod rules;
 
 pub use n3_3gpp;

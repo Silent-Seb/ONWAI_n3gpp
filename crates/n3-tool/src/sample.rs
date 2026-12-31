@@ -321,7 +321,11 @@ pub fn exchange() -> Result<Sample, String> {
     s.ike(false, &m)?;
 
     // the NAS octets are a Registration Request header and padding, not a real message
-    let registration = [&[0x7E, 0x00, 0x41, 0x79][..], &[0; 12]].concat();
+    // REGISTRATION REQUEST, initial registration with a null-scheme SUCI of the test network 001/01
+    let registration = vec![
+        0x7E, 0x00, 0x41, 0x79, 0x00, 0x0D, 0x01, 0x00, 0xF1, 0x10, 0xF0, 0xFF, 0x00, 0x00, 0x10,
+        0x32, 0x54, 0x76, 0x98,
+    ];
     let h = ike.header(exchange::IKE_AUTH, Header::INITIATOR, 2);
     let m = ike.seal(
         h,

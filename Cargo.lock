@@ -477,6 +477,69 @@ dependencies = [
 ]
 
 [[package]]
+name = "nas-5gs"
+version = "0.0.1"
+source = "git+https://github.com/Silent-Seb/ONWAI_NAS?rev=e2368ed46a8ee5f61dc02054bcc334f4edfebee8#e2368ed46a8ee5f61dc02054bcc334f4edfebee8"
+dependencies = [
+ "nas-5gs-ie",
+ "nas-atsss",
+ "nas-common",
+ "nas-eps-ie",
+ "nas-wire",
+]
+
+[[package]]
+name = "nas-5gs-ie"
+version = "0.0.1"
+source = "git+https://github.com/Silent-Seb/ONWAI_NAS?rev=e2368ed46a8ee5f61dc02054bcc334f4edfebee8#e2368ed46a8ee5f61dc02054bcc334f4edfebee8"
+dependencies = [
+ "nas-common",
+ "nas-wire",
+]
+
+[[package]]
+name = "nas-atsss"
+version = "0.0.1"
+source = "git+https://github.com/Silent-Seb/ONWAI_NAS?rev=e2368ed46a8ee5f61dc02054bcc334f4edfebee8#e2368ed46a8ee5f61dc02054bcc334f4edfebee8"
+dependencies = [
+ "nas-common",
+ "nas-wire",
+]
+
+[[package]]
+name = "nas-common"
+version = "0.0.1"
+source = "git+https://github.com/Silent-Seb/ONWAI_NAS?rev=e2368ed46a8ee5f61dc02054bcc334f4edfebee8#e2368ed46a8ee5f61dc02054bcc334f4edfebee8"
+dependencies = [
+ "nas-wire",
+]
+
+[[package]]
+name = "nas-eps"
+version = "0.0.1"
+source = "git+https://github.com/Silent-Seb/ONWAI_NAS?rev=e2368ed46a8ee5f61dc02054bcc334f4edfebee8#e2368ed46a8ee5f61dc02054bcc334f4edfebee8"
+dependencies = [
+ "nas-5gs-ie",
+ "nas-common",
+ "nas-eps-ie",
+ "nas-wire",
+]
+
+[[package]]
+name = "nas-eps-ie"
+version = "0.0.1"
+source = "git+https://github.com/Silent-Seb/ONWAI_NAS?rev=e2368ed46a8ee5f61dc02054bcc334f4edfebee8#e2368ed46a8ee5f61dc02054bcc334f4edfebee8"
+dependencies = [
+ "nas-common",
+ "nas-wire",
+]
+
+[[package]]
+name = "nas-wire"
+version = "0.0.1"
+source = "git+https://github.com/Silent-Seb/ONWAI_NAS?rev=e2368ed46a8ee5f61dc02054bcc334f4edfebee8#e2368ed46a8ee5f61dc02054bcc334f4edfebee8"
+
+[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -501,7 +564,24 @@ dependencies = [
  "n3-eap",
  "n3-esp",
  "n3-ike",
+ "nas-atsss",
+ "nas-wire",
+ "onwai-nas",
  "proptest",
+]
+
+[[package]]
+name = "onwai-nas"
+version = "0.0.1"
+source = "git+https://github.com/Silent-Seb/ONWAI_NAS?rev=e2368ed46a8ee5f61dc02054bcc334f4edfebee8#e2368ed46a8ee5f61dc02054bcc334f4edfebee8"
+dependencies = [
+ "nas-5gs",
+ "nas-5gs-ie",
+ "nas-atsss",
+ "nas-common",
+ "nas-eps",
+ "nas-eps-ie",
+ "nas-wire",
 ]
 
 [[package]]

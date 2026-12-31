@@ -4,6 +4,7 @@ use onwai_n3gpp::n3_3gpp::{Notification, error_name};
 use onwai_n3gpp::n3_eap::eap5g;
 use onwai_n3gpp::n3_eap::sec_eps::eap::Eap;
 use onwai_n3gpp::n3_ike::{Body, Header, Notify, Payload, exchange, notify};
+use onwai_n3gpp::nas;
 use onwai_n3gpp::rules::{Access, check};
 
 use crate::hex;
@@ -39,11 +40,27 @@ pub fn header(h: &Header) -> String {
     )
 }
 
+/// The decoded NAS-coded value of something that has one, to follow its octets.
+fn read(value: Option<Result<nas::Value, nas::ValueError>>) -> String {
+    match value {
+        Some(Ok(v)) => format!(" = {v:?}"),
+        Some(Err(e)) => format!(" (value not decoded: {e})"),
+        None => String::new(),
+    }
+}
+
+/// A NAS message: its octets and what they are.
+pub(crate) fn nas_message(octets: &[u8], direction: nas::Direction) -> String {
+    format!("{} ({})", hex(octets), nas::summary(octets, direction))
+}
+
 fn notification(n: &Notify) -> String {
     if let Some(decoded) = Notification::decode(n) {
         return match decoded {
-            Ok(Notification::Fivegs(f)) => format!("Notify {f:?}"),
-            Ok(Notification::Epc(e)) => format!("Notify {e:?}"),
+            Ok(Notification::Fivegs(f)) => {
+                format!("Notify {f:?}{}", read(nas::fivegs_notify(&f)))
+            }
+            Ok(Notification::Epc(e)) => format!("Notify {e:?}{}", read(nas::epc_notify(&e))),
             // Notification grows with the specifications
             Ok(other) => format!("Notify {other:?}"),
             Err(e) => format!(
@@ -74,18 +91,32 @@ fn eap(data: &[u8]) -> String {
                 format!(
                     "EAP-Request/5G-NAS id={} nas={}",
                     p.identifier,
-                    hex(&nas_pdu)
+                    nas_message(&nas_pdu, nas::Direction::Downlink)
                 )
             }
             eap5g::Message::NasResponse {
                 an_parameters,
+                extended,
                 nas_pdu,
                 ..
-            } => format!(
-                "EAP-Response/5G-NAS id={} an={an_parameters:?} nas={}",
-                p.identifier,
-                hex(&nas_pdu)
-            ),
+            } => {
+                let values: String = an_parameters
+                    .iter()
+                    .filter_map(nas::an_parameter)
+                    .chain(
+                        extended
+                            .iter()
+                            .flatten()
+                            .filter_map(nas::extended_an_parameter),
+                    )
+                    .map(|v| read(Some(v)))
+                    .collect();
+                format!(
+                    "EAP-Response/5G-NAS id={} an={an_parameters:?}{values} nas={}",
+                    p.identifier,
+                    nas_message(&nas_pdu, nas::Direction::Uplink)
+                )
+            }
             other => format!("EAP-5G id={} {other:?}", p.identifier),
         };
     }

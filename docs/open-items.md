@@ -4,10 +4,8 @@
 * No exchange with a second IKEv2 implementation has been run (strongSwan needs installing with administrator rights). Until then
   the key schedule and AUTH rest on our reading of RFC 7296, cross-checked with a separate Python computation of the keys.
 * No capture of non-3GPP access exists yet (see [`verification.md`](verification.md)).
-* ONWAI_security marks its EAP-5G envelope **verify**. Layout and message identifiers agree with TS 24.502 clause 9.3.2; the mark can
-  be removed there.
-* 3GPP values coded as NAS information elements (timers, QoS, TFT, S-NSSAI) and NAS messages are kept as octets: ONWAI_NAS is a
-  private repository, so CI here cannot fetch it as a dependency.
+* NAS-coded values are decoded with ONWAI_NAS (`onwai_n3gpp::nas`), except the NBIFOM parameter list and the ATSSS response, which
+  have no codec there and stay octets. NAS messages are named, not verified or deciphered.
 * The parameters of the Additional QoS Information of 5G_QOS_INFO are not decoded.
 
 ## Encrypted payloads

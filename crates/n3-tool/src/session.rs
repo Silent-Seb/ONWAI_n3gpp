@@ -6,12 +6,15 @@ use std::net::IpAddr;
 
 use onwai_n3gpp::n3_crypto::protect::{Content, Reassembly};
 use onwai_n3gpp::n3_data::{envelope, gre, ip};
+use onwai_n3gpp::nas;
+
+use crate::print::nas_message;
 use onwai_n3gpp::n3_esp::{self, Inbound, udp};
 use onwai_n3gpp::n3_ike::{Body, Message};
 use onwai_n3gpp::rules::Access;
 
 use crate::keys::{IkeSa, Keys};
-use crate::{hex, print};
+use crate::print;
 
 const UDP: u8 = 17;
 const TCP: u8 = 6;
@@ -226,7 +229,12 @@ impl Session {
         }
         flow.next = Some(sequence.wrapping_add(data.len() as u32));
         for nas in flow.stream.push(data) {
-            out.push(format!("  NAS {}", hex(&nas)));
+            // which end is the gateway is not known here: read it as from the UE, else as from the network
+            let direction = match nas::decode(&nas, nas::Direction::Uplink) {
+                Ok(_) => nas::Direction::Uplink,
+                Err(_) => nas::Direction::Downlink,
+            };
+            out.push(format!("  NAS {}", nas_message(&nas, direction)));
         }
     }
 }

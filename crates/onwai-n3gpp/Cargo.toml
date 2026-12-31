@@ -24,3 +24,6 @@ n3-esp.workspace = true
 n3-data.workspace = true
 n3-eap.workspace = true
 n3-ike.workspace = true
+nas-atsss.workspace = true
+nas-wire.workspace = true
+onwai-nas.workspace = true

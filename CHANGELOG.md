@@ -16,3 +16,5 @@
 - Step 12: the onwai-n3gpp command (decode, pcap with a key file, sample).
 - Step 13: AES-GCM fragments and the sample exchange checked with Wireshark; results in docs/verification.md.
 - Step 14: fuzz targets, property tests of the ciphers, testing notes and a library example.
+- `onwai_n3gpp::nas`: NAS-coded values and NAS messages are decoded with ONWAI_NAS, and the command prints them. The sample
+  exchange now carries a well-formed Registration Request.

@@ -15,7 +15,7 @@ Kept in `/home/sebastian/workspace/specs/TS_spec/` and not part of this reposito
 | TS 23.003 | numbering, addressing and identification | `23003-k10.docx` | `f67942ad5cf5a274` |
 | TS 24.007 | information element formats | `24007-k10.docx` | `ce7b3df491d1cd43` |
 
-The NAS message layouts of TS 24.501 come through ONWAI_NAS.
+The NAS messages and information elements of TS 24.501, 24.301, 24.008 and 24.193 are decoded by ONWAI_NAS.
 
 ## IETF RFCs (`rfc/ike/`)
 

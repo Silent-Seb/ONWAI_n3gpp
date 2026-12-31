@@ -23,6 +23,10 @@ n3-data = { path = "crates/n3-data" }
 # 3GPP keys and EAP-AKA of ONWAI_security
 sec-eps = { git = "https://github.com/Silent-Seb/ONWAI_security", rev = "b72922eb5c6b16f390938c64e1827e100fce99e2" }
 sec-5gs = { git = "https://github.com/Silent-Seb/ONWAI_security", rev = "b72922eb5c6b16f390938c64e1827e100fce99e2" }
+# NAS messages and the values the NAS specifications code, from ONWAI_NAS
+onwai-nas = { git = "https://github.com/Silent-Seb/ONWAI_NAS", rev = "e2368ed46a8ee5f61dc02054bcc334f4edfebee8" }
+nas-atsss = { git = "https://github.com/Silent-Seb/ONWAI_NAS", rev = "e2368ed46a8ee5f61dc02054bcc334f4edfebee8" }
+nas-wire = { git = "https://github.com/Silent-Seb/ONWAI_NAS", rev = "e2368ed46a8ee5f61dc02054bcc334f4edfebee8" }
 # external crates are added as each step starts using them
 proptest = { version = "1", default-features = false, features = ["std"] }
 

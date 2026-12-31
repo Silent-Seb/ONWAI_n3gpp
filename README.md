@@ -90,6 +90,12 @@ fn main() -> Result<(), Error> {
 
 This is the example of the `onwai-n3gpp` crate documentation, which `cargo test` compiles and runs.
 
+## NAS values
+
+`onwai_n3gpp::nas` reads what the codec crates keep as octets, with ONWAI_NAS: the back-off timer, the QoS, TFT, APN-AMBR, S-NSSAI and
+related notifications of TS 24.302, the NSSAI, NID and UE identity AN-parameters of EAP-5G, and NAS messages (`decode`, `summary`).
+ONWAI_NAS is a git dependency pinned by revision.
+
 ## The command
 
 ```sh
@@ -99,7 +105,8 @@ cargo run -p n3-tool -- decode <hex of one IKE message>
 ```
 
 `pcap` reads pcap and pcapng files, follows IKE on ports 500 and 4500, opens encrypted payloads and ESP for the SAs named in the
-key file, and prints the NAS messages (as octets) and GRE packets inside. The key file has one line per SA:
+key file, and prints the NAS messages (octets and message name, without deciphering) and GRE packets inside.
+Values that are coded as NAS information elements are printed decoded after their octets. The key file has one line per SA:
 
 ```text
 ike <SPIi> <SPIr> <encryption> <SK_ei> <SK_er> <integrity> <SK_ai> <SK_ar>

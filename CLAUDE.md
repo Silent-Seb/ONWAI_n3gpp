@@ -13,8 +13,8 @@ verification, no state machines.
   extracted spec text.
 - Each codec has a doc comment naming the clause and a test vector written from the figure, not produced by our encoder.
 - Nothing is lost: what we cannot decode stays as raw bytes and re-encodes identically.
-- Reuse ONWAI_security for 3GPP keys and EAP; do not write them again. NAS messages stay octets (ONWAI_NAS is private, so CI
-  could not fetch it).
+- Reuse ONWAI_security for 3GPP keys and EAP; do not write them again. For NAS messages and NAS-coded values use ONWAI_NAS
+  (`onwai_n3gpp::nas`); the codec crates keep them as octets so that they re-encode as received.
 - Rules from documents that are not local are marked **verify**.
 - Cryptography: no own primitives (RustCrypto crates), randomness is given by the caller or the OS, secrets are zeroized and
   never printed, comparisons of MACs are constant time. Never commit keys or captures.
