@@ -5,3 +5,4 @@
 - `n3-ike`: the IKE header, payload chain and the payloads of RFC 7296.
 - IKEv2 extensions: fragments, notification data (MOBIKE, redirect, cookies, NAT detection, hashes), signature data.
 - `n3-3gpp`: notify payloads, error types and configuration attributes of TS 24.502 and TS 24.302.
+- `n3-eap`: the EAP-5G messages and AN-parameters; NAS messages are carried as octets.

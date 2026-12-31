@@ -1,0 +1,20 @@
+[package]
+name = "n3-eap"
+description = "The EAP methods of 3GPP non-3GPP access: EAP-5G, and the 3GPP parts of EAP-AKA"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

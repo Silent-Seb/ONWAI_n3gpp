@@ -73,6 +73,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "n3-eap"
+version = "0.0.1"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "n3-ike"
 version = "0.0.1"
 dependencies = [
@@ -93,6 +100,7 @@ name = "onwai-n3gpp"
 version = "0.0.1"
 dependencies = [
  "n3-3gpp",
+ "n3-eap",
  "n3-ike",
 ]
 

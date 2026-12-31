@@ -16,4 +16,5 @@ workspace = true
 
 [dependencies]
 n3-3gpp.workspace = true
+n3-eap.workspace = true
 n3-ike.workspace = true
