@@ -1,0 +1,31 @@
+# Verification
+
+How the library is to be checked. Nothing has been checked yet; results are added here as they exist.
+
+| level | what it shows | source |
+|---|---|---|
+| vectors written from the figures | the coding follows the specification as we read it | TS 24.502, TS 24.302, the RFCs |
+| published test vectors | the primitives are used correctly (HMAC, AES-GCM, Diffie-Hellman) | the RFCs that carry vectors |
+| round trips, property tests, fuzzing | nothing is lost and no input makes the code panic | this repository |
+| Wireshark | a second reading of the messages; with the keys, that our encrypted payloads and ESP packets open | `tshark` |
+| a second IKEv2 implementation, run as a black box | a whole exchange interoperates: keys, AUTH, ESP | to be set up, see below |
+| captures from real equipment | what N3IWF, TNGF, ePDG and UEs really send | none yet |
+
+## Limits known in advance
+
+* RFC 7296 gives no test vectors for the key schedule or AUTH. Until an exchange with another implementation is captured, those are
+  only checked against our own reading of the text.
+* The 3GPP parts (EAP-5G, the notify payloads of TS 24.502 and TS 24.302) are not expected to be known to a general IKEv2
+  implementation, and no Wireshark fields for EAP-5G were found (version 4.6.9). For them there are only the vectors until captures
+  of real equipment exist.
+* Agreement with one peer shows interoperability with it, not conformance.
+
+## Needed from outside
+
+* A second IKEv2 implementation on this host (strongSwan is the candidate; installing it needs `sudo`), with the two ends in network
+  namespaces and its keys logged, for PSK, certificate and EAP-AKA exchanges.
+* Captures of an untrusted non-3GPP registration (N3IWF) or an ePDG attachment from a lab, with their keys.
+
+## Gates of every commit
+
+`cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `cargo doc` with `-D warnings`; CI also runs `cargo deny check`.

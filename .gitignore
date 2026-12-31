@@ -1,0 +1,18 @@
+/target
+**/*.rs.bk
+.idea/
+.vscode/
+*.swp
+# captures and key material stay local
+*.pcap
+*.pcapng
+*.keys
+/captures/
+# the specifications are not vendored
+/specs/
+/specs-text/
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+/fuzz/Cargo.lock
+__pycache__/

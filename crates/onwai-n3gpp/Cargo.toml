@@ -1,0 +1,13 @@
+[package]
+name = "onwai-n3gpp"
+description = "Non-3GPP access to the 4G and 5G core: the facade crate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

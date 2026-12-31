@@ -1,0 +1,78 @@
+# ONWAI_n3gpp
+
+A Rust library for **non-3GPP access** to the 4G and 5G core: what runs between a UE on WLAN or a wired line and the **N3IWF** or
+**TNGF** (5GS, TS 24.502) or the **ePDG** (EPS, TS 24.302). That is IKEv2 (RFC 7296), EAP inside it, IPsec ESP, and the framing of
+NAS and user data inside the tunnels.
+
+**Status: planning.** Only the workspace exists; the checklist below says what is done.
+
+## Scope
+
+* IKEv2 messages and payloads: decode and encode, with the 3GPP notify payloads and configuration attributes.
+* The cryptography of an exchange: key derivation, protecting and opening encrypted payloads, checking and computing AUTH.
+* EAP-5G, and the 3GPP parts of EAP-AKA and EAP-AKA'.
+* ESP packets, also in UDP, in user space: enough to open and build packets, not a kernel data path.
+* Inside the tunnels: the NAS message envelope over TCP and GRE with QFI.
+* Verification: receive rules that need no state, and decryption of captured exchanges when the keys are given.
+
+**Not in scope:** IKE SA state machines, retransmission and timers, the kernel IPsec data path, certificate chain validation and
+revocation, Diameter and NGAP towards the core, network selection (ANDSP is already decoded by ONWAI_NAS).
+
+## What is reused
+
+| from | what |
+|---|---|
+| ONWAI_security | KN3IWF, KTNGF, KTIPSec; EAP, EAP-AKA and EAP-AKA'; the IKEv2 AUTH value for shared keys; the EAP-5G envelope |
+| ONWAI_NAS | the NAS messages carried in EAP-5G and in the TCP connection |
+
+Sibling libraries are git dependencies pinned to a revision. No key derivation that exists there is written again.
+
+## Layers
+
+| crate (planned) | content | specification |
+|---|---|---|
+| `n3-ike` | IKE header, payload chain, all payloads, fragments | RFC 7296, 7383, 4555, 7427, 4739, 5998 |
+| `n3-3gpp` | 3GPP notify payloads, configuration attributes, identities | TS 24.502 clause 9, TS 24.302 clause 8 |
+| `n3-eap` | EAP-5G with AN parameters; 3GPP EAP-AKA attributes; EAP-3GPP-LimitedService | TS 24.502 9.3.2, TS 24.302 8.2, TS 33.402 |
+| `n3-crypto` | transforms, Diffie-Hellman, SKEYSEED and KEYMAT, encrypted payloads, AUTH | RFC 7296, 8247, 5282, TS 33.501 7, TS 33.402 |
+| `n3-esp` | ESP and UDP encapsulation | RFC 4303, 3948, 4106, 8221 |
+| `n3-data` | NAS envelope, GRE, the inner IP and TCP headers around them | TS 24.502 8, 9.3.3, 9.4; RFC 2784, 2890 |
+| `onwai-n3gpp` | the facade: decode an exchange, apply the receive rules | all |
+| `n3-tool` | command line: decode a message, open a capture with keys | |
+
+## Plan
+
+One commit for each step. Each step ends with its tests and the gates below.
+
+- [x] **0. Repository**: workspace, CI, repo files, spec list ([`docs/specs.md`](docs/specs.md)), verification plan
+  ([`docs/verification.md`](docs/verification.md)).
+- [ ] **1. `n3-ike`**: header, payload chain with the critical bit, the payloads of RFC 7296. Unknown payloads stay as octets.
+- [ ] **2. IKEv2 extensions**: MOBIKE, fragmentation, signature authentication, multiple authentication, EAP-only.
+- [ ] **3. `n3-3gpp`**: notify payloads and configuration attributes of TS 24.502 and TS 24.302.
+- [ ] **4. EAP-5G**: the four messages and the AN parameters; NAS messages through ONWAI_NAS.
+- [ ] **5. EAP for EPS**: the 3GPP attributes of EAP-AKA and EAP-AKA', EAP-3GPP-LimitedService.
+- [ ] **6. Keys**: transforms, Diffie-Hellman (MODP, ECP, X25519), SKEYSEED, SK_*, KEYMAT, rekeying.
+- [ ] **7. Encrypted payloads**: AES-CBC with HMAC, AES-GCM, NULL encryption (trusted access); fragment reassembly.
+- [ ] **8. AUTH**: shared key and MSK; signatures (RSA, ECDSA) with the public key of the certificate.
+- [ ] **9. `n3-esp`**: ESP with sequence numbers, anti-replay window, UDP encapsulation.
+- [ ] **10. `n3-data`**: NAS envelope over TCP, GRE with QFI, inner IP headers.
+- [ ] **11. Receive rules**: RFC 7296 error handling and the contents TS 24.502 and TS 24.302 require of each message.
+- [ ] **12. Facade and tool**: `onwai-n3gpp decode | pcap`, opening captures with the keys.
+- [ ] **13. Verification against independent sources** (see [`docs/verification.md`](docs/verification.md)).
+- [ ] **14. Hardening**: fuzz targets, property tests, documentation.
+
+Steps 1 to 8 give an IKEv2 and EAP library that can read a real attachment; 9 and 10 add the traffic inside it.
+
+## Building and testing
+
+```
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
+cargo deny check
+```
+
+## License
+
+Apache-2.0, see [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md).
