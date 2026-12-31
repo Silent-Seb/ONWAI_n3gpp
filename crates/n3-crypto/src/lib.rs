@@ -1,9 +1,10 @@
-//! The cryptography of IKEv2 (RFC 7296): algorithms, key derivation, Diffie-Hellman and encrypted payloads.
+//! The cryptography of IKEv2 (RFC 7296): algorithms, key derivation, Diffie-Hellman, encrypted payloads and AUTH.
 //!
 //! No primitive is written here: they come from the RustCrypto and dalek crates. The PRF and the shared-key AUTH value are those
 //! of `sec-5gs` (ONWAI_security), re-exported as [`Prf`] and [`auth`].
 #![forbid(unsafe_code)]
 
+pub mod auth_payload;
 pub mod dh;
 pub mod keys;
 mod primes;
@@ -38,6 +39,10 @@ pub enum Error {
     NotEncrypted,
     /// A fragment that does not belong to the message being reassembled, or too much to hold.
     Fragment,
+    /// A certificate or key that could not be read.
+    Key,
+    /// The AUTH payload does not verify.
+    Authentication,
     /// The message or its content did not decode.
     Message(n3_ike::Error),
 }
@@ -56,6 +61,8 @@ impl core::fmt::Display for Error {
             Self::Padding => "bad padding",
             Self::NotEncrypted => "no encrypted payload",
             Self::Fragment => "fragment does not fit",
+            Self::Key => "certificate or key not readable",
+            Self::Authentication => "authentication failed",
             Self::Message(e) => return write!(f, "message: {e}"),
         })
     }

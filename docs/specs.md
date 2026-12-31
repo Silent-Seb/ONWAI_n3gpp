@@ -34,6 +34,7 @@ The NAS message layouts of TS 24.501 come through ONWAI_NAS.
 | 4303 | IP Encapsulating Security Payload (ESP) | `d22f9d4120e56455` |
 | 4555 | IKEv2 Mobility and Multihoming Protocol (MOBIKE) | `ea27ba834d364ce2` |
 | 4739 | Multiple Authentication Exchanges in the Internet Key Exchange (IKEv2) Protocol | `af1d9567408a1fb2` |
+| 4754 | IKE and IKEv2 Authentication Using the Elliptic Curve Digital Signature Algorithm (ECDSA) | `c20b4f9d331c776d` |
 | 4868 | Using HMAC-SHA-256, HMAC-SHA-384, and HMAC-SHA-512 with IPsec | `40feb304d348e909` |
 | 5282 | Using Authenticated Encryption Algorithms with the Encrypted Payload of the Internet Key Exchange version 2 (IKEv2) Protocol | `cb0bf136b49b0b63` |
 | 5448 | Improved Extensible Authentication Protocol Method for 3rd Generation Authentication and Key Agreement (EAP-AKA') | `7af030a587387661` |

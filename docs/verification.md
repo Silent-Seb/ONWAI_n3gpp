@@ -40,3 +40,9 @@ checked only for agreement between two pairs.
 
 One message for each of AES-CBC with HMAC-SHA2-256, AES-GCM and NULL encryption with HMAC-SHA1 was built with Python's
 `cryptography` and `hmac` and compared octet for octet. Fragments are checked only against our own opening.
+
+## AUTH
+
+RSA (PKCS#1 v1.5 with SHA-1, SHA-256, SHA-384, and PSS with SHA-256) and ECDSA signatures made with the OpenSSL command line
+verify against the public key taken from its certificates (`crates/n3-crypto/tests/data/`; the private keys were not kept). The
+shared-key value is that of `sec-5gs`.

@@ -12,3 +12,8 @@
 * AES-GCM with an 8-octet ICV (transform 18) is not provided: the AES-GCM crate has no such tag size.
 * The associated data of an AES-GCM fragment includes the Fragment Number and Total Fragments fields; to confirm against another
   implementation (RFC 7383 does not restate RFC 5282 for fragments).
+
+## AUTH
+
+* Not provided: DSS (method 3), ECDSA on P-521, RSASSA-PSS with parameters other than SHA-256, and RSA signing.
+* The certificate chain, validity, name and revocation are not checked: only the public key is read.

@@ -52,7 +52,7 @@ One commit for each step. Each step ends with its tests and the gates below.
 - [x] **5. EAP for EPS**: the 3GPP attributes of EAP-AKA and EAP-AKA', EAP-3GPP-LimitedService.
 - [x] **6. Keys**: transforms, Diffie-Hellman (MODP, ECP, X25519), SKEYSEED, SK_*, KEYMAT, rekeying.
 - [x] **7. Encrypted payloads**: AES-CBC with HMAC, AES-GCM, NULL encryption (trusted access); fragment reassembly.
-- [ ] **8. AUTH**: shared key and MSK; signatures (RSA, ECDSA) with the public key of the certificate.
+- [x] **8. AUTH**: shared key and MSK; signatures (RSA, ECDSA) with the public key of the certificate.
 - [ ] **9. `n3-esp`**: ESP with sequence numbers, anti-replay window, UDP encapsulation.
 - [ ] **10. `n3-data`**: NAS envelope over TCP, GRE with QFI, inner IP headers.
 - [ ] **11. Receive rules**: RFC 7296 error handling and the contents TS 24.502 and TS 24.302 require of each message.
