@@ -11,7 +11,8 @@ pub enum Encryption {
     Null,
     /// ENCR_AES_CBC (12) with the key length in octets.
     AesCbc(usize),
-    /// ENCR_AES_GCM with the key length and the ICV length in octets (IDs 18, 19, 20 for 8, 12, 16).
+    /// ENCR_AES_GCM with the key length and the ICV length in octets (IDs 19 and 20 for 12 and 16). The 8-octet ICV of ID 18
+    /// is not provided.
     AesGcm(usize, usize),
 }
 
@@ -25,7 +26,6 @@ impl Encryption {
         Ok(match t.id {
             11 => Self::Null,
             12 => Self::AesCbc(key()?),
-            18 => Self::AesGcm(key()?, 8),
             19 => Self::AesGcm(key()?, 12),
             20 => Self::AesGcm(key()?, 16),
             _ => return Err(Error::Unsupported),

@@ -51,7 +51,7 @@ One commit for each step. Each step ends with its tests and the gates below.
 - [x] **4. EAP-5G**: the messages and the AN parameters; NAS messages stay octets (see `docs/open-items.md`).
 - [x] **5. EAP for EPS**: the 3GPP attributes of EAP-AKA and EAP-AKA', EAP-3GPP-LimitedService.
 - [x] **6. Keys**: transforms, Diffie-Hellman (MODP, ECP, X25519), SKEYSEED, SK_*, KEYMAT, rekeying.
-- [ ] **7. Encrypted payloads**: AES-CBC with HMAC, AES-GCM, NULL encryption (trusted access); fragment reassembly.
+- [x] **7. Encrypted payloads**: AES-CBC with HMAC, AES-GCM, NULL encryption (trusted access); fragment reassembly.
 - [ ] **8. AUTH**: shared key and MSK; signatures (RSA, ECDSA) with the public key of the certificate.
 - [ ] **9. `n3-esp`**: ESP with sequence numbers, anti-replay window, UDP encapsulation.
 - [ ] **10. `n3-data`**: NAS envelope over TCP, GRE with QFI, inner IP headers.

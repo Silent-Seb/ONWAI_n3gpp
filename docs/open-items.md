@@ -6,3 +6,9 @@
 * 3GPP values coded as NAS information elements (timers, QoS, TFT, S-NSSAI) and NAS messages are kept as octets: ONWAI_NAS is a
   private repository, so CI here cannot fetch it as a dependency.
 * The parameters of the Additional QoS Information of 5G_QOS_INFO are not decoded.
+
+## Encrypted payloads
+
+* AES-GCM with an 8-octet ICV (transform 18) is not provided: the AES-GCM crate has no such tag size.
+* The associated data of an AES-GCM fragment includes the Fragment Number and Total Fragments fields; to confirm against another
+  implementation (RFC 7383 does not restate RFC 5282 for fragments).
