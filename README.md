@@ -4,7 +4,7 @@ A Rust library for **non-3GPP access** to the 4G and 5G core: what runs between 
 **TNGF** (5GS, TS 24.502) or the **ePDG** (EPS, TS 24.302). That is IKEv2 (RFC 7296), EAP inside it, IPsec ESP, and the framing of
 NAS and user data inside the tunnels.
 
-**Status: planning.** Only the workspace exists; the checklist below says what is done.
+**Status: in development.** The checklist below says what is done.
 
 ## Scope
 
@@ -46,7 +46,7 @@ One commit for each step. Each step ends with its tests and the gates below.
 
 - [x] **0. Repository**: workspace, CI, repo files, spec list ([`docs/specs.md`](docs/specs.md)), verification plan
   ([`docs/verification.md`](docs/verification.md)).
-- [ ] **1. `n3-ike`**: header, payload chain with the critical bit, the payloads of RFC 7296. Unknown payloads stay as octets.
+- [x] **1. `n3-ike`**: header, payload chain with the critical bit, the payloads of RFC 7296. Unknown payloads stay as octets.
 - [ ] **2. IKEv2 extensions**: MOBIKE, fragmentation, signature authentication, multiple authentication, EAP-only.
 - [ ] **3. `n3-3gpp`**: notify payloads and configuration attributes of TS 24.502 and TS 24.302.
 - [ ] **4. EAP-5G**: the four messages and the AN parameters; NAS messages through ONWAI_NAS.

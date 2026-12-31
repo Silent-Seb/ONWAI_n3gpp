@@ -1,0 +1,20 @@
+[package]
+name = "n3-ike"
+description = "IKEv2 messages and payloads (RFC 7296): decoding and encoding, no cryptography"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

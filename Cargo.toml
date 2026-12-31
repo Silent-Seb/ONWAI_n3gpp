@@ -14,7 +14,9 @@ categories = ["network-programming", "parser-implementations", "cryptography"]
 publish = false
 
 [workspace.dependencies]
-# internal and external crates are added as each step starts using them
+n3-ike = { path = "crates/n3-ike" }
+# external crates are added as each step starts using them
+proptest = { version = "1", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
