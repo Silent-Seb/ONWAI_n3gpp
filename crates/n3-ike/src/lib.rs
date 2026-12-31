@@ -6,6 +6,7 @@
 //! re-encoding.
 #![forbid(unsafe_code)]
 
+pub mod notify;
 mod payload;
 mod sa;
 mod wire;
@@ -76,6 +77,8 @@ pub mod payload_type {
     pub const ENCRYPTED: u8 = 46;
     pub const CONFIGURATION: u8 = 47;
     pub const EAP: u8 = 48;
+    /// Encrypted and Authenticated Fragment (RFC 7383).
+    pub const ENCRYPTED_FRAGMENT: u8 = 53;
 }
 
 /// The length of the IKE header.
@@ -198,8 +201,11 @@ pub fn decode_payloads(first: u8, bytes: &[u8]) -> Result<Vec<Payload>, Error> {
         )?;
         let body = Body::decode(kind, next, data)?;
         payloads.push(Payload { critical, body });
-        // the next payload field of an Encrypted payload names the first payload inside it
-        kind = if kind == payload_type::ENCRYPTED {
+        // the next payload field of an Encrypted payload (or fragment) names the first payload inside it
+        kind = if matches!(
+            kind,
+            payload_type::ENCRYPTED | payload_type::ENCRYPTED_FRAGMENT
+        ) {
             payload_type::NONE
         } else {
             next
@@ -216,8 +222,12 @@ pub fn encode_payloads(payloads: &[Payload]) -> Result<(u8, Vec<u8>), Error> {
     let mut out = Vec::new();
     for (i, p) in payloads.iter().enumerate() {
         let next = match (&p.body, payloads.get(i + 1)) {
-            (Body::Encrypted { first_payload, .. }, None) => *first_payload,
-            (Body::Encrypted { .. }, Some(_)) => {
+            (
+                Body::Encrypted { first_payload, .. }
+                | Body::EncryptedFragment { first_payload, .. },
+                None,
+            ) => *first_payload,
+            (Body::Encrypted { .. } | Body::EncryptedFragment { .. }, Some(_)) => {
                 return Err(Error::Invalid("Encrypted payload that is not the last"));
             }
             (_, following) => following.map_or(payload_type::NONE, |f| f.body.payload_type()),

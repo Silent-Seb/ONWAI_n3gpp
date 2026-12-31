@@ -68,6 +68,8 @@ impl Authentication {
     pub const RSA_SIGNATURE: u8 = 1;
     pub const SHARED_KEY_MIC: u8 = 2;
     pub const DSS_SIGNATURE: u8 = 3;
+    /// Any signature algorithm; the data is a [`crate::notify::DigitalSignature`] (RFC 7427).
+    pub const DIGITAL_SIGNATURE: u8 = 14;
 }
 
 /// Notify (clause 3.10).
@@ -174,6 +176,16 @@ pub enum Body {
         first_payload: u8,
         data: Vec<u8>,
     },
+    /// One fragment of an encrypted content (RFC 7383).
+    EncryptedFragment {
+        /// The type of the first payload inside, in fragment 1; 0 in the others.
+        first_payload: u8,
+        /// From 1 to `total`.
+        number: u16,
+        total: u16,
+        /// Initialization vector, ciphertext and checksum.
+        data: Vec<u8>,
+    },
     Configuration(Configuration),
     /// One EAP packet (clause 3.16).
     Eap(Vec<u8>),
@@ -200,6 +212,7 @@ impl Body {
             Self::TsInitiator(_) => pt::TS_I,
             Self::TsResponder(_) => pt::TS_R,
             Self::Encrypted { .. } => pt::ENCRYPTED,
+            Self::EncryptedFragment { .. } => pt::ENCRYPTED_FRAGMENT,
             Self::Configuration(_) => pt::CONFIGURATION,
             Self::Eap(_) => pt::EAP,
             Self::Unknown { payload_type, .. } => *payload_type,
@@ -302,6 +315,19 @@ impl Body {
                 first_payload: next,
                 data: data.to_vec(),
             },
+            pt::ENCRYPTED_FRAGMENT => {
+                let number = r.u16("fragment number")?;
+                let total = r.u16("total fragments")?;
+                if number == 0 || number > total {
+                    return Err(Error::Invalid("fragment number"));
+                }
+                Self::EncryptedFragment {
+                    first_payload: next,
+                    number,
+                    total,
+                    data: r.rest().to_vec(),
+                }
+            }
             pt::CONFIGURATION => {
                 let cfg_type = r.u8("CFG type")?;
                 r.array::<3>("Configuration")?;
@@ -375,6 +401,19 @@ impl Body {
                 }
             }
             Self::Encrypted { data, .. } | Self::Unknown { data, .. } => {
+                out.extend_from_slice(data);
+            }
+            Self::EncryptedFragment {
+                number,
+                total,
+                data,
+                ..
+            } => {
+                if *number == 0 || number > total {
+                    return Err(Error::Invalid("fragment number"));
+                }
+                out.extend_from_slice(&number.to_be_bytes());
+                out.extend_from_slice(&total.to_be_bytes());
                 out.extend_from_slice(data);
             }
             Self::Configuration(c) => {
