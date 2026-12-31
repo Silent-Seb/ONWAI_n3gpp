@@ -3,6 +3,8 @@
 //! The facade over the other crates of the repository; see the README for what exists.
 #![forbid(unsafe_code)]
 
+pub mod rules;
+
 pub use n3_3gpp;
 pub use n3_crypto;
 pub use n3_data;

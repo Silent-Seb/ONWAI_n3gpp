@@ -494,6 +494,7 @@ dependencies = [
  "n3-eap",
  "n3-esp",
  "n3-ike",
+ "proptest",
 ]
 
 [[package]]

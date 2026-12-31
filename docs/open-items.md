@@ -22,3 +22,11 @@
 
 * IPv6 extension headers are not walked, and IP fragments are not reassembled.
 * TS 24.302 access to the EPC carries plain IP in its tunnels; nothing EPC-specific is needed there.
+
+## Receive rules
+
+* Only rules that one message can decide: matching a response to its request (offered proposals, address family asked for, SPIs)
+  is for the caller.
+* A final IKE_AUTH response is recognised by an AUTH payload without EAP.
+* The rules for the 5G notifications a UE sends back, and for MOBIKE, redirect and multiple authentication exchanges, are not
+  checked.
