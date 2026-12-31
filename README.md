@@ -39,6 +39,24 @@ Sibling libraries are git dependencies pinned to a revision. No key derivation t
 | `onwai-n3gpp` | the facade: decode an exchange, apply the receive rules | all |
 | `n3-tool` | command line: decode a message, open a capture with keys | |
 
+## The command
+
+```sh
+cargo run -p n3-tool -- sample exchange.pcap exchange.keys      # a made-up exchange and its keys
+cargo run -p n3-tool -- pcap exchange.pcap --keys exchange.keys # decode and open it
+cargo run -p n3-tool -- decode <hex of one IKE message>
+```
+
+`pcap` reads pcap and pcapng files, follows IKE on ports 500 and 4500, opens encrypted payloads and ESP for the SAs named in the
+key file, and prints the NAS messages (as octets) and GRE packets inside. The key file has one line per SA:
+
+```text
+ike <SPIi> <SPIr> <encryption> <SK_ei> <SK_er> <integrity> <SK_ai> <SK_ar>
+esp <SPI> <encryption> <key> <integrity> <key> [esn]
+```
+
+`--access untrusted|trusted|epc` chooses which 3GPP receive rules are applied; lines starting with `!` are their findings.
+
 ## Plan
 
 One commit for each step. Each step ends with its tests and the gates below.
@@ -56,7 +74,7 @@ One commit for each step. Each step ends with its tests and the gates below.
 - [x] **9. `n3-esp`**: ESP with sequence numbers, anti-replay window, UDP encapsulation.
 - [x] **10. `n3-data`**: NAS envelope over TCP, GRE with QFI, inner IP headers.
 - [x] **11. Receive rules**: RFC 7296 error handling and the contents TS 24.502 and TS 24.302 require of each message.
-- [ ] **12. Facade and tool**: `onwai-n3gpp decode | pcap`, opening captures with the keys.
+- [x] **12. Facade and tool**: `onwai-n3gpp decode | pcap`, opening captures with the keys.
 - [ ] **13. Verification against independent sources** (see [`docs/verification.md`](docs/verification.md)).
 - [ ] **14. Hardening**: fuzz targets, property tests, documentation.
 

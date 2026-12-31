@@ -13,3 +13,4 @@
 - Step 9: n3-esp with ESP packets, extended sequence numbers, the anti-replay window and UDP encapsulation; the ciphers moved to n3_crypto::cipher.
 - Step 10: n3-data with the NAS message envelope, GRE with QFI and RQI and the inner IPv4 and IPv6 headers.
 - Step 11: stateless receive rules of RFC 7296, TS 24.502 and TS 24.302 in the facade.
+- Step 12: the onwai-n3gpp command (decode, pcap with a key file, sample).

@@ -69,6 +69,16 @@ impl<'a> Datagram<'a> {
 
     /// Reads a datagram; octets after its total length are left out. A wrong IPv4 header checksum is refused.
     pub fn decode(data: &'a [u8]) -> Result<Self, Error> {
+        Self::read(data, true)
+    }
+
+    /// Like [`Datagram::decode`] without looking at the IPv4 header checksum, which a capture taken on the sending host often
+    /// has not been given yet.
+    pub fn decode_captured(data: &'a [u8]) -> Result<Self, Error> {
+        Self::read(data, false)
+    }
+
+    fn read(data: &'a [u8], verify: bool) -> Result<Self, Error> {
         let be = |at: usize| u16::from_be_bytes([data[at], data[at + 1]]);
         match data.first().map(|b| b >> 4) {
             Some(4) => {
@@ -77,7 +87,7 @@ impl<'a> Datagram<'a> {
                     return Err(Error::Length);
                 }
                 let total = usize::from(be(2));
-                if checksum(&data[..header]) != 0 {
+                if verify && checksum(&data[..header]) != 0 {
                     return Err(Error::Invalid);
                 }
                 let v4 = |at: usize| {

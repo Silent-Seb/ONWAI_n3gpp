@@ -1,0 +1,22 @@
+[package]
+name = "n3-tool"
+description = "The onwai-n3gpp command: decode IKE messages and captures, opening them when the keys are given"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "onwai-n3gpp"
+path = "src/main.rs"
+
+[dependencies]
+onwai-n3gpp = { path = "../onwai-n3gpp" }
+
+[lints]
+workspace = true
