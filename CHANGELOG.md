@@ -11,3 +11,4 @@
 - Step 7: Encrypted and Encrypted Fragment payloads with AES-CBC, AES-GCM and NULL encryption, and fragment reassembly.
 - Step 8: AUTH payloads: shared key, RSA and ECDSA signatures, the Digital Signature method and certificate public keys.
 - Step 9: n3-esp with ESP packets, extended sequence numbers, the anti-replay window and UDP encapsulation; the ciphers moved to n3_crypto::cipher.
+- Step 10: n3-data with the NAS message envelope, GRE with QFI and RQI and the inner IPv4 and IPv6 headers.

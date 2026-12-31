@@ -17,3 +17,8 @@
 
 * Not provided: DSS (method 3), ECDSA on P-521, RSASSA-PSS with parameters other than SHA-256, and RSA signing.
 * The certificate chain, validity, name and revocation are not checked: only the public key is read.
+
+## User plane and signalling transport
+
+* IPv6 extension headers are not walked, and IP fragments are not reassembled.
+* TS 24.302 access to the EPC carries plain IP in its tunnels; nothing EPC-specific is needed there.

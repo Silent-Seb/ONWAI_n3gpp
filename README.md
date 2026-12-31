@@ -54,7 +54,7 @@ One commit for each step. Each step ends with its tests and the gates below.
 - [x] **7. Encrypted payloads**: AES-CBC with HMAC, AES-GCM, NULL encryption (trusted access); fragment reassembly.
 - [x] **8. AUTH**: shared key and MSK; signatures (RSA, ECDSA) with the public key of the certificate.
 - [x] **9. `n3-esp`**: ESP with sequence numbers, anti-replay window, UDP encapsulation.
-- [ ] **10. `n3-data`**: NAS envelope over TCP, GRE with QFI, inner IP headers.
+- [x] **10. `n3-data`**: NAS envelope over TCP, GRE with QFI, inner IP headers.
 - [ ] **11. Receive rules**: RFC 7296 error handling and the contents TS 24.502 and TS 24.302 require of each message.
 - [ ] **12. Facade and tool**: `onwai-n3gpp decode | pcap`, opening captures with the keys.
 - [ ] **13. Verification against independent sources** (see [`docs/verification.md`](docs/verification.md)).

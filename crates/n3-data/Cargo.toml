@@ -1,0 +1,18 @@
+[package]
+name = "n3-data"
+description = "What runs inside the tunnels: the NAS message envelope over TCP, GRE with the QFI and the inner IP header"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

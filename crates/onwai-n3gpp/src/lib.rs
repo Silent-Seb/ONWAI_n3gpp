@@ -5,6 +5,7 @@
 
 pub use n3_3gpp;
 pub use n3_crypto;
+pub use n3_data;
 pub use n3_eap;
 pub use n3_esp;
 pub use n3_ike;

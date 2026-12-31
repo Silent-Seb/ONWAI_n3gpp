@@ -19,6 +19,7 @@ n3-3gpp = { path = "crates/n3-3gpp" }
 n3-eap = { path = "crates/n3-eap" }
 n3-crypto = { path = "crates/n3-crypto" }
 n3-esp = { path = "crates/n3-esp" }
+n3-data = { path = "crates/n3-data" }
 # 3GPP keys and EAP-AKA of ONWAI_security
 sec-eps = { git = "https://github.com/Silent-Seb/ONWAI_security", rev = "b72922eb5c6b16f390938c64e1827e100fce99e2" }
 sec-5gs = { git = "https://github.com/Silent-Seb/ONWAI_security", rev = "b72922eb5c6b16f390938c64e1827e100fce99e2" }

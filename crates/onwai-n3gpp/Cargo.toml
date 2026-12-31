@@ -18,5 +18,6 @@ workspace = true
 n3-3gpp.workspace = true
 n3-crypto.workspace = true
 n3-esp.workspace = true
+n3-data.workspace = true
 n3-eap.workspace = true
 n3-ike.workspace = true
