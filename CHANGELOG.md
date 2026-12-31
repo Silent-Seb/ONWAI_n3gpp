@@ -15,3 +15,4 @@
 - Step 11: stateless receive rules of RFC 7296, TS 24.502 and TS 24.302 in the facade.
 - Step 12: the onwai-n3gpp command (decode, pcap with a key file, sample).
 - Step 13: AES-GCM fragments and the sample exchange checked with Wireshark; results in docs/verification.md.
+- Step 14: fuzz targets, property tests of the ciphers, testing notes and a library example.

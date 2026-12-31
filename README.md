@@ -4,7 +4,8 @@ A Rust library for **non-3GPP access** to the 4G and 5G core: what runs between 
 **TNGF** (5GS, TS 24.502) or the **ePDG** (EPS, TS 24.302). That is IKEv2 (RFC 7296), EAP inside it, IPsec ESP, and the framing of
 NAS and user data inside the tunnels.
 
-**Status: in development.** The checklist below says what is done.
+**Status:** the planned steps are done. Nothing has yet been run against a second IKEv2 implementation or real equipment; see
+[`docs/open-items.md`](docs/open-items.md) and [`docs/verification.md`](docs/verification.md).
 
 ## Scope
 
@@ -28,16 +29,66 @@ Sibling libraries are git dependencies pinned to a revision. No key derivation t
 
 ## Layers
 
-| crate (planned) | content | specification |
+| crate | content | specification |
 |---|---|---|
 | `n3-ike` | IKE header, payload chain, all payloads, fragments | RFC 7296, 7383, 4555, 7427, 4739, 5998 |
-| `n3-3gpp` | 3GPP notify payloads, configuration attributes, identities | TS 24.502 clause 9, TS 24.302 clause 8 |
+| `n3-3gpp` | 3GPP notify payloads, error types, configuration attributes | TS 24.502 clause 9, TS 24.302 clause 8 |
 | `n3-eap` | EAP-5G with AN parameters; 3GPP EAP-AKA attributes; EAP-3GPP-LimitedService | TS 24.502 9.3.2, TS 24.302 8.2, TS 33.402 |
 | `n3-crypto` | transforms, Diffie-Hellman, SKEYSEED and KEYMAT, encrypted payloads, AUTH | RFC 7296, 8247, 5282, TS 33.501 7, TS 33.402 |
 | `n3-esp` | ESP and UDP encapsulation | RFC 4303, 3948, 4106, 8221 |
-| `n3-data` | NAS envelope, GRE, the inner IP and TCP headers around them | TS 24.502 8, 9.3.3, 9.4; RFC 2784, 2890 |
-| `onwai-n3gpp` | the facade: decode an exchange, apply the receive rules | all |
+| `n3-data` | NAS envelope, GRE, the inner IP header around them | TS 24.502 8, 9.3.3, 9.4; RFC 2784, 2890 |
+| `onwai-n3gpp` | the facade over the others, with the receive rules | all |
 | `n3-tool` | command line: decode a message, open a capture with keys | |
+
+## Using the library
+
+```rust
+use onwai_n3gpp::n3_crypto::dh::{Group, KeyPair};
+use onwai_n3gpp::n3_crypto::keys::{Exchange, IkeKeys};
+use onwai_n3gpp::n3_crypto::suite::{Encryption, Integrity, Suite};
+use onwai_n3gpp::n3_crypto::{Error, Prf};
+use onwai_n3gpp::n3_ike::{Body, Header, exchange};
+use onwai_n3gpp::rules::{Access, check};
+
+fn main() -> Result<(), Error> {
+    // Each side makes a Diffie-Hellman pair and a nonce for IKE_SA_INIT.
+    let ue = KeyPair::generate(Group::Ecp256)?;
+    let gateway = KeyPair::generate(Group::Ecp256)?;
+    let shared = ue.shared(gateway.public())?;
+
+    let suite = Suite {
+        prf: Prf::HmacSha256,
+        encryption: Encryption::AesGcm(16, 16),
+        integrity: Integrity::None,
+    };
+    let nonces = Exchange {
+        nonce_i: &[1; 32], // random in real use
+        nonce_r: &[2; 32],
+        spi_i: [3; 8],
+        spi_r: [4; 8],
+    };
+    let keys = IkeKeys::derive(suite, &shared, &nonces)?;
+
+    // Protect a message of the UE, then open it as the gateway does.
+    let header = Header {
+        initiator_spi: [3; 8],
+        responder_spi: [4; 8],
+        minor_version: 0,
+        exchange_type: exchange::INFORMATIONAL,
+        flags: Header::INITIATOR,
+        message_id: 2,
+    };
+    let protection = keys.protection(true);
+    let wire = protection.seal(header, &[], &[Body::VendorId(vec![5; 4]).into()], &[0; 8])?;
+    let opened = protection.open(&wire)?;
+    if let onwai_n3gpp::n3_crypto::protect::Content::Payloads(payloads) = opened.content {
+        assert!(check(Access::Untrusted5g, &opened.header, &payloads).is_empty());
+    }
+    Ok(())
+}
+```
+
+This is the example of the `onwai-n3gpp` crate documentation, which `cargo test` compiles and runs.
 
 ## The command
 
@@ -77,7 +128,7 @@ One commit for each step. Each step ends with its tests and the gates below.
 - [x] **12. Facade and tool**: `onwai-n3gpp decode | pcap`, opening captures with the keys.
 - [x] **13. Verification against independent sources** (see [`docs/verification.md`](docs/verification.md)): Wireshark,
   OpenSSL and Python; no second IKEv2 implementation yet.
-- [ ] **14. Hardening**: fuzz targets, property tests, documentation.
+- [x] **14. Hardening**: fuzz targets, property tests, documentation.
 
 Steps 1 to 8 give an IKEv2 and EAP library that can read a real attachment; 9 and 10 add the traffic inside it.
 
@@ -90,6 +141,8 @@ cargo test --workspace --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
 cargo deny check
 ```
+
+Fuzzing needs a nightly toolchain and `cargo-fuzz`; see [`docs/testing.md`](docs/testing.md).
 
 ## License
 

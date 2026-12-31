@@ -1,0 +1,37 @@
+[package]
+name = "onwai-n3gpp-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+n3-tool = { path = "../crates/n3-tool" }
+onwai-n3gpp = { path = "../crates/onwai-n3gpp" }
+
+# its own workspace: the fuzz crate needs nightly and must not be built by `cargo test --workspace`
+[workspace]
+
+[[bin]]
+name = "decode"
+path = "fuzz_targets/decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "authenticated"
+path = "fuzz_targets/authenticated.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "capture"
+path = "fuzz_targets/capture.rs"
+test = false
+doc = false
+bench = false

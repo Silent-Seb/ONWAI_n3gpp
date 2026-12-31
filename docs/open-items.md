@@ -1,5 +1,6 @@
 # Open items
 
+* The NAI formats of TS 23.003 used in IDi and IDr are carried as octets: nothing builds or parses them.
 * No exchange with a second IKEv2 implementation has been run (strongSwan needs installing with administrator rights). Until then
   the key schedule and AUTH rest on our reading of RFC 7296, cross-checked with a separate Python computation of the keys.
 * No capture of non-3GPP access exists yet (see [`verification.md`](verification.md)).
