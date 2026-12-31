@@ -6,38 +6,17 @@
 
 use std::collections::BTreeMap;
 
-use aes::{Aes128, Aes192, Aes256};
-use aes_gcm::aead::consts::{U12, U16};
-use aes_gcm::aead::{AeadInOut, KeyInit};
-use aes_gcm::{AesGcm, Nonce, Tag};
-use cbc::cipher::block_padding::NoPadding;
-use cbc::cipher::{BlockModeDecrypt, BlockModeEncrypt, KeyIvInit};
-use hmac::{Hmac, Mac};
 use n3_ike::{Body, Header, Message, Payload, decode_payloads, encode_payloads};
-use sha1::Sha1;
-use sha2::{Sha256, Sha384, Sha512};
-use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
 use crate::Error;
+use crate::cipher::{Authenticated, Cipher};
 use crate::keys::{IkeKeys, Secret};
-use crate::suite::{Encryption, Integrity};
 
 /// The keys that protect one direction of an IKE SA.
+#[derive(Debug)]
 pub struct Protection {
-    encryption: Encryption,
-    integrity: Integrity,
-    sk_e: Secret,
-    sk_a: Secret,
-}
-
-impl core::fmt::Debug for Protection {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("Protection")
-            .field("encryption", &self.encryption)
-            .field("integrity", &self.integrity)
-            .finish_non_exhaustive()
-    }
+    cipher: Cipher,
 }
 
 /// A verified and decrypted message.
@@ -91,10 +70,12 @@ impl IkeKeys {
             (&self.sk_er, &self.sk_ar)
         };
         Protection {
-            encryption: self.suite.encryption,
-            integrity: self.suite.integrity,
-            sk_e: e.clone(),
-            sk_a: a.clone(),
+            cipher: Cipher::unchecked(
+                self.suite.encryption,
+                self.suite.integrity,
+                e.clone(),
+                a.clone(),
+            ),
         }
     }
 }
@@ -102,33 +83,17 @@ impl IkeKeys {
 impl Protection {
     /// Octets of the initialization vector: 16 for AES-CBC, 8 for AES-GCM, none for NULL.
     pub fn iv_len(&self) -> usize {
-        match self.encryption {
-            Encryption::Null => 0,
-            Encryption::AesCbc(_) => 16,
-            Encryption::AesGcm(..) => 8,
-        }
+        self.cipher.iv_len()
     }
 
     fn icv_len(&self) -> usize {
-        match self.encryption {
-            Encryption::AesGcm(_, icv) => icv,
-            _ => self.integrity.icv_len(),
-        }
-    }
-
-    fn block(&self) -> usize {
-        match self.encryption {
-            Encryption::AesCbc(_) => 16,
-            _ => 1,
-        }
+        self.cipher.icv_len()
     }
 
     /// A random initialization vector. For AES-GCM a value may be used only once per key, for which a counter of the caller is
     /// as good.
     pub fn random_iv(&self) -> Result<Vec<u8>, Error> {
-        let mut iv = vec![0; self.iv_len()];
-        getrandom::fill(&mut iv).map_err(|_| Error::Random)?;
-        Ok(iv)
+        self.cipher.random_iv()
     }
 
     /// The whole message `HDR, before..., SK {inner}`.
@@ -187,7 +152,7 @@ impl Protection {
 
     /// Content, padding and Pad Length.
     fn pad(&self, content: &[u8]) -> Result<Secret, Error> {
-        let block = self.block();
+        let block = self.cipher.block();
         let pad = (block - (content.len() + 1) % block) % block;
         let mut plain = Zeroizing::new(Vec::with_capacity(content.len() + pad + 1));
         plain.extend_from_slice(content);
@@ -211,21 +176,10 @@ impl Protection {
         let text = start + iv.len();
         let end = text + plain.len();
         message[start..text].copy_from_slice(iv);
-        match self.encryption {
-            Encryption::AesGcm(..) => {
-                let tag = self.gcm(&message[..start], iv, &mut plain, None)?;
-                message[text..end].copy_from_slice(&plain);
-                message[end..].copy_from_slice(&tag);
-            }
-            _ => {
-                if let Encryption::AesCbc(_) = self.encryption {
-                    self.cbc(iv, &mut plain, true)?;
-                }
-                message[text..end].copy_from_slice(&plain);
-                let mac = self.mac(&message[..end])?;
-                message[end..].copy_from_slice(&mac);
-            }
-        }
+        let (head, rest) = message.split_at_mut(start);
+        let tag = self.cipher.seal(Authenticated::all(head), iv, &mut plain)?;
+        rest[iv.len()..iv.len() + plain.len()].copy_from_slice(&plain);
+        message[end..].copy_from_slice(&tag);
         Ok(message)
     }
 
@@ -254,20 +208,8 @@ impl Protection {
         let (iv, rest) = data.split_at(iv_len);
         let (cipher, tag) = rest.split_at(rest.len() - icv);
         let mut plain = Zeroizing::new(cipher.to_vec());
-        match self.encryption {
-            Encryption::AesGcm(..) => {
-                self.gcm(&bytes[..start], iv, &mut plain, Some(tag))?;
-            }
-            _ => {
-                let mac = self.mac(&bytes[..bytes.len() - icv])?;
-                if !bool::from(mac.ct_eq(tag)) {
-                    return Err(Error::Integrity);
-                }
-                if let Encryption::AesCbc(_) = self.encryption {
-                    self.cbc(iv, &mut plain, false)?;
-                }
-            }
-        }
+        self.cipher
+            .open(Authenticated::all(&bytes[..start]), iv, &mut plain, tag)?;
         let pad = usize::from(*plain.last().ok_or(Error::Padding)?);
         let length = plain.len().checked_sub(pad + 1).ok_or(Error::Padding)?;
         plain.truncate(length);
@@ -285,109 +227,6 @@ impl Protection {
             unprotected: message.payloads,
             content,
         })
-    }
-
-    /// The truncated HMAC of the negotiated integrity algorithm.
-    fn mac(&self, data: &[u8]) -> Result<Vec<u8>, Error> {
-        fn run<M: Mac + hmac::KeyInit>(key: &[u8], data: &[u8]) -> Result<Vec<u8>, Error> {
-            let mut m = <M as hmac::KeyInit>::new_from_slice(key).map_err(|_| Error::Length)?;
-            m.update(data);
-            Ok(m.finalize().into_bytes().to_vec())
-        }
-        let mut full = match self.integrity {
-            // without integrity protection nothing may be accepted
-            Integrity::None => return Err(Error::Missing),
-            Integrity::HmacSha1_96 => run::<Hmac<Sha1>>(&self.sk_a, data)?,
-            Integrity::HmacSha256_128 => run::<Hmac<Sha256>>(&self.sk_a, data)?,
-            Integrity::HmacSha384_192 => run::<Hmac<Sha384>>(&self.sk_a, data)?,
-            Integrity::HmacSha512_256 => run::<Hmac<Sha512>>(&self.sk_a, data)?,
-        };
-        full.truncate(self.integrity.icv_len());
-        Ok(full)
-    }
-
-    /// AES-CBC in place; the length must be a whole number of blocks.
-    fn cbc(&self, iv: &[u8], data: &mut [u8], encrypt: bool) -> Result<(), Error> {
-        fn enc<C: KeyIvInit + BlockModeEncrypt>(
-            k: &[u8],
-            iv: &[u8],
-            d: &mut [u8],
-        ) -> Result<(), Error> {
-            let c = C::new_from_slices(k, iv).map_err(|_| Error::Length)?;
-            let len = d.len();
-            c.encrypt_padded::<NoPadding>(d, len)
-                .map_err(|_| Error::Length)?;
-            Ok(())
-        }
-        fn dec<C: KeyIvInit + BlockModeDecrypt>(
-            k: &[u8],
-            iv: &[u8],
-            d: &mut [u8],
-        ) -> Result<(), Error> {
-            let c = C::new_from_slices(k, iv).map_err(|_| Error::Length)?;
-            c.decrypt_padded::<NoPadding>(d)
-                .map_err(|_| Error::Length)?;
-            Ok(())
-        }
-        if data.is_empty() || !data.len().is_multiple_of(16) {
-            return Err(Error::Length);
-        }
-        let k = &self.sk_e[..];
-        match (k.len(), encrypt) {
-            (16, true) => enc::<cbc::Encryptor<Aes128>>(k, iv, data),
-            (24, true) => enc::<cbc::Encryptor<Aes192>>(k, iv, data),
-            (32, true) => enc::<cbc::Encryptor<Aes256>>(k, iv, data),
-            (16, false) => dec::<cbc::Decryptor<Aes128>>(k, iv, data),
-            (24, false) => dec::<cbc::Decryptor<Aes192>>(k, iv, data),
-            (32, false) => dec::<cbc::Decryptor<Aes256>>(k, iv, data),
-            _ => Err(Error::Length),
-        }
-    }
-
-    /// AES-GCM in place with the nonce `salt | IV` (RFC 5282 §4): encrypts and returns the tag, or verifies `tag` and decrypts.
-    fn gcm(
-        &self,
-        aad: &[u8],
-        iv: &[u8],
-        data: &mut [u8],
-        tag: Option<&[u8]>,
-    ) -> Result<Vec<u8>, Error> {
-        let Encryption::AesGcm(key_len, icv) = self.encryption else {
-            return Err(Error::Unsupported);
-        };
-        if self.sk_e.len() != key_len + 4 {
-            return Err(Error::Length);
-        }
-        let (key, salt) = self.sk_e.split_at(key_len);
-        let nonce = [salt, iv].concat();
-        macro_rules! run {
-            ($aes:ty, $size:ty) => {{
-                type C = AesGcm<$aes, U12, $size>;
-                let c = C::new_from_slice(key).map_err(|_| Error::Length)?;
-                let nonce = Nonce::<U12>::try_from(&nonce[..]).map_err(|_| Error::Length)?;
-                match tag {
-                    None => c
-                        .encrypt_inout_detached(&nonce, aad, data.into())
-                        .map(|t| t.to_vec())
-                        .map_err(|_| Error::Length),
-                    Some(t) => {
-                        let t = Tag::<$size>::try_from(t).map_err(|_| Error::Length)?;
-                        c.decrypt_inout_detached(&nonce, aad, data.into(), &t)
-                            .map(|()| Vec::new())
-                            .map_err(|_| Error::Integrity)
-                    }
-                }
-            }};
-        }
-        match (key_len, icv) {
-            (16, 12) => run!(Aes128, U12),
-            (16, 16) => run!(Aes128, U16),
-            (24, 12) => run!(Aes192, U12),
-            (24, 16) => run!(Aes192, U16),
-            (32, 12) => run!(Aes256, U12),
-            (32, 16) => run!(Aes256, U16),
-            _ => Err(Error::Unsupported),
-        }
     }
 }
 

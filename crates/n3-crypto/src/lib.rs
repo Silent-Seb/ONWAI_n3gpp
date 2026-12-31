@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod auth_payload;
+pub mod cipher;
 pub mod dh;
 pub mod keys;
 mod primes;

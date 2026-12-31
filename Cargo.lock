@@ -448,6 +448,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "n3-esp"
+version = "0.0.1"
+dependencies = [
+ "n3-crypto",
+ "proptest",
+]
+
+[[package]]
 name = "n3-ike"
 version = "0.0.1"
 dependencies = [
@@ -476,6 +484,7 @@ dependencies = [
  "n3-3gpp",
  "n3-crypto",
  "n3-eap",
+ "n3-esp",
  "n3-ike",
 ]
 
