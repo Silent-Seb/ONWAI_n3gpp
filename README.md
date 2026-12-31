@@ -50,7 +50,7 @@ One commit for each step. Each step ends with its tests and the gates below.
 - [x] **2. IKEv2 extensions**: MOBIKE, fragmentation, signature authentication, multiple authentication, EAP-only.
 - [x] **3. `n3-3gpp`**: notify payloads and configuration attributes of TS 24.502 and TS 24.302.
 - [x] **4. EAP-5G**: the messages and the AN parameters; NAS messages stay octets (see `docs/open-items.md`).
-- [ ] **5. EAP for EPS**: the 3GPP attributes of EAP-AKA and EAP-AKA', EAP-3GPP-LimitedService.
+- [x] **5. EAP for EPS**: the 3GPP attributes of EAP-AKA and EAP-AKA', EAP-3GPP-LimitedService.
 - [ ] **6. Keys**: transforms, Diffie-Hellman (MODP, ECP, X25519), SKEYSEED, SK_*, KEYMAT, rekeying.
 - [ ] **7. Encrypted payloads**: AES-CBC with HMAC, AES-GCM, NULL encryption (trusted access); fragment reassembly.
 - [ ] **8. AUTH**: shared key and MSK; signatures (RSA, ECDSA) with the public key of the certificate.
