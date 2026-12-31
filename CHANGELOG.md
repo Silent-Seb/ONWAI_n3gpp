@@ -7,3 +7,4 @@
 - `n3-3gpp`: notify payloads, error types and configuration attributes of TS 24.502 and TS 24.302.
 - `n3-eap`: the EAP-5G messages and AN-parameters; NAS messages are carried as octets.
 - `n3-eap`: the EAP-AKA attributes of TS 24.302 and EAP-3GPP-LimitedService, over `sec-eps`.
+- Step 6: n3-crypto with the algorithm suites, prf+, IKE, Child and rekey keys, and Diffie-Hellman (MODP, ECP, Curve25519).

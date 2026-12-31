@@ -29,3 +29,9 @@ How the library is to be checked. Nothing has been checked yet; results are adde
 ## Gates of every commit
 
 `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `cargo doc` with `-D warnings`; CI also runs `cargo deny check`.
+
+## Key derivation and Diffie-Hellman
+
+The ECP and Curve25519 exchanges are the examples of RFC 5903 and RFC 8031. The MODP 2048 values and the IKE, Child and rekeyed
+keys were computed separately with the Python standard library from the formulas of RFC 7296; the 3072 and 4096-bit groups are
+checked only for agreement between two pairs.

@@ -4,5 +4,6 @@
 #![forbid(unsafe_code)]
 
 pub use n3_3gpp;
+pub use n3_crypto;
 pub use n3_eap;
 pub use n3_ike;

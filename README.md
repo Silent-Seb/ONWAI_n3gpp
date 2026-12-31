@@ -22,8 +22,7 @@ revocation, Diameter and NGAP towards the core, network selection (ANDSP is alre
 
 | from | what |
 |---|---|
-| ONWAI_security | KN3IWF, KTNGF, KTIPSec; EAP, EAP-AKA and EAP-AKA'; the IKEv2 AUTH value for shared keys; the EAP-5G envelope |
-| ONWAI_NAS | the NAS messages carried in EAP-5G and in the TCP connection |
+| ONWAI_security | KN3IWF, KTNGF, KTIPSec; EAP, EAP-AKA and EAP-AKA'; the IKEv2 PRFs and AUTH value for shared keys |
 
 Sibling libraries are git dependencies pinned to a revision. No key derivation that exists there is written again.
 
@@ -51,7 +50,7 @@ One commit for each step. Each step ends with its tests and the gates below.
 - [x] **3. `n3-3gpp`**: notify payloads and configuration attributes of TS 24.502 and TS 24.302.
 - [x] **4. EAP-5G**: the messages and the AN parameters; NAS messages stay octets (see `docs/open-items.md`).
 - [x] **5. EAP for EPS**: the 3GPP attributes of EAP-AKA and EAP-AKA', EAP-3GPP-LimitedService.
-- [ ] **6. Keys**: transforms, Diffie-Hellman (MODP, ECP, X25519), SKEYSEED, SK_*, KEYMAT, rekeying.
+- [x] **6. Keys**: transforms, Diffie-Hellman (MODP, ECP, X25519), SKEYSEED, SK_*, KEYMAT, rekeying.
 - [ ] **7. Encrypted payloads**: AES-CBC with HMAC, AES-GCM, NULL encryption (trusted access); fragment reassembly.
 - [ ] **8. AUTH**: shared key and MSK; signatures (RSA, ECDSA) with the public key of the certificate.
 - [ ] **9. `n3-esp`**: ESP with sequence numbers, anti-replay window, UDP encapsulation.
