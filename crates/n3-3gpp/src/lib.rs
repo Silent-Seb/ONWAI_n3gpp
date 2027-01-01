@@ -8,6 +8,7 @@ mod attribute;
 mod epc;
 mod error_types;
 mod fivegs;
+pub mod nai;
 
 pub use attribute::Attribute3gpp;
 pub use epc::EpcNotify;

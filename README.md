@@ -32,7 +32,7 @@ Sibling libraries are git dependencies pinned to a revision. No key derivation t
 | crate | content | specification |
 |---|---|---|
 | `n3-ike` | IKE header, payload chain, all payloads, fragments | RFC 7296, 7383, 4555, 7427, 4739, 5998 |
-| `n3-3gpp` | 3GPP notify payloads, error types, configuration attributes | TS 24.502 clause 9, TS 24.302 clause 8 |
+| `n3-3gpp` | 3GPP notify payloads, error types, configuration attributes, NAI identities | TS 24.502 clause 9, TS 24.302 clause 8 |
 | `n3-eap` | EAP-5G with AN parameters; 3GPP EAP-AKA attributes; EAP-3GPP-LimitedService | TS 24.502 9.3.2, TS 24.302 8.2, TS 33.402 |
 | `n3-crypto` | transforms, Diffie-Hellman, SKEYSEED and KEYMAT, encrypted payloads, AUTH | RFC 7296, 8247, 5282, TS 33.501 7, TS 33.402 |
 | `n3-esp` | ESP and UDP encapsulation | RFC 4303, 3948, 4106, 8221 |
@@ -95,6 +95,18 @@ This is the example of the `onwai-n3gpp` crate documentation, which `cargo test`
 `onwai_n3gpp::nas` reads what the codec crates keep as octets, with ONWAI_NAS: the back-off timer, the QoS, TFT, APN-AMBR, S-NSSAI and
 related notifications of TS 24.302, the NSSAI, NID and UE identity AN-parameters of EAP-5G, and NAS messages (`decode`, `summary`).
 ONWAI_NAS is a git dependency pinned by revision.
+
+## NAI identities
+
+`n3_3gpp::nai` builds and reads the NAIs of TS 23.003 (clauses 19.3 and 28.7) that IDi and the EAP identity carry, and the APN of
+IDr (TS 24.302 7.2). A NAI keeps its text, so it is written back as received.
+
+```text
+Nai::epc(Method::Aka, EpcIdentity::Permanent, imsi, &Network::plmn("234", "15")?)?
+    -> 0<IMSI>@nai.epc.mnc015.mcc234.3gppnetwork.org
+Nai::from_identification(idi)?.user()        // permanent, pseudonym, SUCI, 5G-GUTI, emergency, ...
+Apn::from_identification(idr)?               // an APN name, or an emergency session
+```
 
 ## The command
 

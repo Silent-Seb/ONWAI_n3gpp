@@ -12,7 +12,7 @@ Kept in `/home/sebastian/workspace/specs/TS_spec/` and not part of this reposito
 | TS 33.402 | EPS security for non-3GPP access | `33402-j00.docx` | `02c9f969de18a53b` |
 | TS 23.501 | 5G system architecture | `23501-k30.docx` | `f057a0c3f4b95575` |
 | TS 23.502 | 5G procedures | `23502-k30.docx` | `55014566359305b5` |
-| TS 23.003 | numbering, addressing and identification | `23003-k10.docx` | `f67942ad5cf5a274` |
+| TS 23.003 | numbering, addressing and identification (NAI: 19.3, 28.7) | `23003-k10.docx` | `f67942ad5cf5a274` |
 | TS 24.007 | information element formats | `24007-k10.docx` | `ce7b3df491d1cd43` |
 
 The NAS messages and information elements of TS 24.501, 24.301, 24.008 and 24.193 are decoded by ONWAI_NAS.

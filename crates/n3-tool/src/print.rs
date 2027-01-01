@@ -3,7 +3,7 @@
 use onwai_n3gpp::n3_3gpp::{Notification, error_name};
 use onwai_n3gpp::n3_eap::eap5g;
 use onwai_n3gpp::n3_eap::sec_eps::eap::Eap;
-use onwai_n3gpp::n3_ike::{Body, Header, Notify, Payload, exchange, notify};
+use onwai_n3gpp::n3_ike::{Body, Header, Identification, Notify, Payload, exchange, notify};
 use onwai_n3gpp::nas;
 use onwai_n3gpp::rules::{Access, check};
 
@@ -153,8 +153,8 @@ pub fn payload(p: &Payload) -> String {
             format!("SA {}", list.join("; "))
         }
         Body::KeyExchange(k) => format!("KE group {} ({} octets)", k.group, k.data.len()),
-        Body::IdInitiator(i) => format!("IDi type {} {}", i.id_type, hex(&i.data)),
-        Body::IdResponder(i) => format!("IDr type {} {}", i.id_type, hex(&i.data)),
+        Body::IdInitiator(i) => format!("IDi type {} {}", i.id_type, identity(i)),
+        Body::IdResponder(i) => format!("IDr type {} {}", i.id_type, identity(i)),
         Body::Certificate(c) => format!("CERT encoding {} ({} octets)", c.encoding, c.data.len()),
         Body::CertificateRequest(c) => format!("CERTREQ encoding {}", c.encoding),
         Body::Authentication(a) => format!("AUTH method {} ({} octets)", a.method, a.data.len()),
@@ -200,5 +200,17 @@ pub fn payloads(access: Access, h: &Header, list: &[Payload], out: &mut Vec<Stri
                 .iter()
                 .map(|f| format!("  ! {}: {}", f.clause, f.text)),
         );
+    }
+}
+
+/// The text of an FQDN or NAI identity without control characters, otherwise the octets.
+fn identity(id: &Identification) -> String {
+    let text = matches!(
+        id.id_type,
+        Identification::FQDN | Identification::RFC822_ADDR
+    );
+    match std::str::from_utf8(&id.data) {
+        Ok(s) if text && !s.chars().any(char::is_control) => s.to_owned(),
+        _ => hex(&id.data),
     }
 }
