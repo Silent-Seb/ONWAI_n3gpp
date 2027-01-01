@@ -21,8 +21,9 @@ n3-crypto = { path = "crates/n3-crypto" }
 n3-esp = { path = "crates/n3-esp" }
 n3-data = { path = "crates/n3-data" }
 # 3GPP keys and EAP-AKA of ONWAI_security
-sec-eps = { git = "https://github.com/Silent-Seb/ONWAI_security", rev = "b72922eb5c6b16f390938c64e1827e100fce99e2" }
-sec-5gs = { git = "https://github.com/Silent-Seb/ONWAI_security", rev = "b72922eb5c6b16f390938c64e1827e100fce99e2" }
+sec-eps = { git = "https://github.com/Silent-Seb/ONWAI_security", rev = "fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6" }
+sec-5gs = { git = "https://github.com/Silent-Seb/ONWAI_security", rev = "fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6" }
+sec-suci = { git = "https://github.com/Silent-Seb/ONWAI_security", rev = "fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6" }
 # NAS messages and the values the NAS specifications code, from ONWAI_NAS
 onwai-nas = { git = "https://github.com/Silent-Seb/ONWAI_NAS", rev = "e2368ed46a8ee5f61dc02054bcc334f4edfebee8" }
 nas-atsss = { git = "https://github.com/Silent-Seb/ONWAI_NAS", rev = "e2368ed46a8ee5f61dc02054bcc334f4edfebee8" }

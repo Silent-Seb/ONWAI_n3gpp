@@ -23,7 +23,7 @@ revocation, Diameter and NGAP towards the core, network selection (ANDSP is alre
 
 | from | what |
 |---|---|
-| ONWAI_security | KN3IWF, KTNGF, KTIPSec; EAP, EAP-AKA and EAP-AKA'; the IKEv2 PRFs and AUTH value for shared keys |
+| ONWAI_security | KN3IWF, KTNGF, KTIPSec; EAP, EAP-AKA and EAP-AKA'; the IKEv2 PRFs and AUTH value for shared keys; SUCI |
 
 Sibling libraries are git dependencies pinned to a revision. No key derivation that exists there is written again.
 
@@ -106,6 +106,7 @@ Nai::epc(Method::Aka, EpcIdentity::Permanent, imsi, &Network::plmn("234", "15")?
     -> 0<IMSI>@nai.epc.mnc015.mcc234.3gppnetwork.org
 Nai::from_identification(idi)?.user()        // permanent, pseudonym, SUCI, 5G-GUTI, emergency, ...
 Apn::from_identification(idr)?               // an APN name, or an emergency session
+onwai_n3gpp::suci::suci(&nai, Some(2))       // the SUCI of a SUCI username, read with ONWAI_security
 ```
 
 ## The command

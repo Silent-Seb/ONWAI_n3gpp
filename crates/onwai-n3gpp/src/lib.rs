@@ -52,6 +52,7 @@
 
 pub mod nas;
 pub mod rules;
+pub mod suci;
 
 pub use n3_3gpp;
 pub use n3_crypto;

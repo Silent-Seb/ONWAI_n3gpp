@@ -568,6 +568,7 @@ dependencies = [
  "nas-wire",
  "onwai-nas",
  "proptest",
+ "sec-suci",
 ]
 
 [[package]]
@@ -792,7 +793,7 @@ dependencies = [
 [[package]]
 name = "sec-5gs"
 version = "0.0.1"
-source = "git+https://github.com/Silent-Seb/ONWAI_security?rev=b72922eb5c6b16f390938c64e1827e100fce99e2#b72922eb5c6b16f390938c64e1827e100fce99e2"
+source = "git+https://github.com/Silent-Seb/ONWAI_security?rev=fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6#fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6"
 dependencies = [
  "hmac",
  "sec-aka",
@@ -809,7 +810,7 @@ dependencies = [
 [[package]]
 name = "sec-aka"
 version = "0.0.1"
-source = "git+https://github.com/Silent-Seb/ONWAI_security?rev=b72922eb5c6b16f390938c64e1827e100fce99e2#b72922eb5c6b16f390938c64e1827e100fce99e2"
+source = "git+https://github.com/Silent-Seb/ONWAI_security?rev=fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6#fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6"
 dependencies = [
  "aes",
  "sec-core",
@@ -821,7 +822,7 @@ dependencies = [
 [[package]]
 name = "sec-ciphers"
 version = "0.0.1"
-source = "git+https://github.com/Silent-Seb/ONWAI_security?rev=b72922eb5c6b16f390938c64e1827e100fce99e2#b72922eb5c6b16f390938c64e1827e100fce99e2"
+source = "git+https://github.com/Silent-Seb/ONWAI_security?rev=fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6#fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6"
 dependencies = [
  "aes",
  "sec-core",
@@ -833,7 +834,7 @@ dependencies = [
 [[package]]
 name = "sec-core"
 version = "0.0.1"
-source = "git+https://github.com/Silent-Seb/ONWAI_security?rev=b72922eb5c6b16f390938c64e1827e100fce99e2#b72922eb5c6b16f390938c64e1827e100fce99e2"
+source = "git+https://github.com/Silent-Seb/ONWAI_security?rev=fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6#fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6"
 dependencies = [
  "getrandom",
  "hmac",
@@ -846,13 +847,30 @@ dependencies = [
 [[package]]
 name = "sec-eps"
 version = "0.0.1"
-source = "git+https://github.com/Silent-Seb/ONWAI_security?rev=b72922eb5c6b16f390938c64e1827e100fce99e2#b72922eb5c6b16f390938c64e1827e100fce99e2"
+source = "git+https://github.com/Silent-Seb/ONWAI_security?rev=fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6#fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6"
 dependencies = [
  "sec-aka",
  "sec-ciphers",
  "sec-core",
  "subtle",
  "thiserror",
+ "zeroize",
+]
+
+[[package]]
+name = "sec-suci"
+version = "0.0.1"
+source = "git+https://github.com/Silent-Seb/ONWAI_security?rev=fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6#fb2a9d401bd80636d1dd59242d6ccf3b7df7fac6"
+dependencies = [
+ "aes",
+ "ctr",
+ "hmac",
+ "p256",
+ "sec-core",
+ "sha2",
+ "subtle",
+ "thiserror",
+ "x25519-dalek",
  "zeroize",
 ]
 

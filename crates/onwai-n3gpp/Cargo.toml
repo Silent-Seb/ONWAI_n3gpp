@@ -27,3 +27,4 @@ n3-ike.workspace = true
 nas-atsss.workspace = true
 nas-wire.workspace = true
 onwai-nas.workspace = true
+sec-suci.workspace = true

@@ -19,3 +19,4 @@
 - `onwai_n3gpp::nas`: NAS-coded values and NAS messages are decoded with ONWAI_NAS, and the command prints them. The sample
   exchange now carries a well-formed Registration Request.
 - `n3_3gpp::nai`: the NAIs of TS 23.003 in IDi and the EAP identity, and the APN in IDr; the command prints identities as text.
+- `onwai_n3gpp::suci`: SUCI usernames are decoded with `sec-suci`; the ONWAI_security pin moved to fb2a9d4.

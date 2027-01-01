@@ -1,7 +1,8 @@
 # Open items
 
-* `n3_3gpp::nai` recognises a SUCI username but does not read it (`sec-suci` of ONWAI_security does). The ProSe PRUK ID NAIs (TS 23.003
-  28.7.10, 28.7.11) and the keyname NAI (19.3.8) have no builder.
+* The ProSe PRUK ID NAIs (TS 23.003 28.7.10, 28.7.11) and the keyname NAI (19.3.8) have no builder.
+* `onwai_n3gpp::suci` passes the realm of a network specific, GCI or GLI SUCI as the NAI writes it, and the caller says whether an MNC
+  has 2 digits. The receive rules do not check the contents of IDi and IDr.
 * TS 23.003 28.7.9.2 writes `5g-nswo` in its SNPN forms and `5gc-nswo` in its examples: both are read, `5gc-nswo` is written.
 * No exchange with a second IKEv2 implementation has been run (strongSwan needs installing with administrator rights). Until then
   the key schedule and AUTH rest on our reading of RFC 7296, cross-checked with a separate Python computation of the keys.
