@@ -20,3 +20,5 @@
   exchange now carries a well-formed Registration Request.
 - `n3_3gpp::nai`: the NAIs of TS 23.003 in IDi and the EAP identity, and the APN in IDr; the command prints identities as text.
 - `onwai_n3gpp::suci`: SUCI usernames are decoded with `sec-suci`; the ONWAI_security pin moved to fb2a9d4.
+- Receive rules for the contents of IDi and IDr: the NAI and APN towards an ePDG, the 5G-GUTI or SUCI NAI towards a TNGF, and the
+  gateway's identity.

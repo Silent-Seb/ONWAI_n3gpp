@@ -2,6 +2,7 @@
 //! message, after it has been opened; what depends on earlier messages (which proposal was offered, which SPI is known) is for
 //! the caller.
 
+use n3_3gpp::nai::{Apn, Nai, Realm, User};
 use n3_3gpp::{FivegsNotify, Notification};
 use n3_ike::{
     Body, Configuration, Header, Identification, Notify, Payload, Proposal, exchange, notify,
@@ -103,6 +104,81 @@ fn identification(b: &Body, responder: bool) -> Option<&Identification> {
         Body::IdInitiator(i) if !responder => Some(i),
         Body::IdResponder(i) if responder => Some(i),
         _ => None,
+    }
+}
+
+/// The IDr a gateway identifies itself with (ePDG, TS 24.302 7.4.1.1), or the APN it returns there.
+fn epdg_identity(m: &mut Seen<'_>, idr: &Identification) {
+    const CLAUSE: &str = "TS 24.302 7.4.1.1";
+    m.require(
+        idr.id_type == Identification::FQDN,
+        CLAUSE,
+        "IDr is not ID_FQDN",
+    );
+    m.require(!idr.data.is_empty(), CLAUSE, "IDr is empty");
+}
+
+/// The IDr of an N3IWF or TNGF: its IP address or FQDN (TS 24.502 7.3.2.1).
+fn gateway_identity(m: &mut Seen<'_>, idr: &Identification) {
+    let ok = match idr.id_type {
+        Identification::IPV4_ADDR => idr.data.len() == 4,
+        Identification::IPV6_ADDR => idr.data.len() == 16,
+        Identification::FQDN => !idr.data.is_empty(),
+        _ => false,
+    };
+    m.require(ok, "TS 24.502 7.3.2.1", "IDr is not an IP address or FQDN");
+}
+
+/// IDi towards a TNGF: a NAI with a 5G-GUTI or a SUCI.
+fn trusted_identity(m: &mut Seen<'_>, idi: &Identification) {
+    let ok = Nai::from_identification(idi)
+        .is_ok_and(|n| matches!(n.user(), User::Guti(_) | User::Suci(_)));
+    m.require(
+        ok,
+        "TS 24.502 7.3A.3.1",
+        "IDi is not the NAI of a 5G-GUTI or SUCI",
+    );
+}
+
+/// IDi and IDr towards an ePDG: a NAI, and the APN or an emergency request.
+fn epc_identities(m: &mut Seen<'_>, idi: Option<&Identification>, idr: Option<&Identification>) {
+    const CLAUSE: &str = "TS 24.302 7.2.2.1";
+    let mut emergency = false;
+    if let Some(idr) = idr {
+        if idr.id_type == Identification::FQDN {
+            let apn = Apn::from_identification(idr);
+            emergency = apn == Ok(Apn::Emergency);
+            m.require(apn.is_ok(), CLAUSE, "IDr does not hold an APN");
+        } else {
+            m.require(false, CLAUSE, "IDr with the APN is not ID_FQDN");
+        }
+    }
+    let Some(idi) = idi else { return };
+    let Ok(nai) = Nai::from_identification(idi) else {
+        m.require(false, CLAUSE, "IDi is not a NAI");
+        return;
+    };
+    // a realm given by the AAA server, or of a service provider, says nothing about the username
+    let home = Realm::parse(nai.home_realm());
+    if matches!(
+        home,
+        Realm::Epc(_) | Realm::EpcEmergency(_) | Realm::SosInvalid
+    ) {
+        m.require(
+            matches!(
+                nai.user(),
+                User::Epc { .. } | User::EmergencyImei(_) | User::EmergencyMac(_)
+            ),
+            "TS 23.003 19.3",
+            "IDi username does not fit its realm",
+        );
+    }
+    if emergency {
+        m.require(
+            !matches!(home, Realm::Epc(_)),
+            "TS 24.302 4.4.1",
+            "IDi is not an emergency NAI in an emergency session",
+        );
     }
 }
 
@@ -226,6 +302,17 @@ fn ike_auth(m: &mut Seen<'_>, access: Access, header: &Header) {
     let auth = m.any(|b| matches!(b, Body::Authentication(_)));
     let first = header.message_id == 1;
     if header.is_response() {
+        let idr = m
+            .payloads
+            .iter()
+            .find_map(|p| identification(&p.body, true));
+        if let Some(idr) = idr {
+            match access {
+                Access::Epc => epdg_identity(m, idr),
+                _ if first => gateway_identity(m, idr),
+                _ => {}
+            }
+        }
         if first && access != Access::Trusted5g {
             let clause = match access {
                 Access::Epc => "TS 24.302 7.4.1.1",
@@ -296,25 +383,29 @@ fn ike_auth(m: &mut Seen<'_>, access: Access, header: &Header) {
                 CLAUSE,
                 "IDi is not ID_KEY_ID",
             );
+            m.require(
+                idi.is_none_or(|i| !i.data.is_empty()),
+                CLAUSE,
+                "IDi is empty",
+            );
         }
         Access::Trusted5g => {
             const CLAUSE: &str = "TS 24.502 7.3A.3";
             m.require(auth, CLAUSE, "AUTH payload missing");
             m.require(address, CLAUSE, "CFG_REQUEST for an inner address missing");
+            if let Some(idi) = idi {
+                trusted_identity(m, idi);
+            }
         }
         Access::Epc => {
             const CLAUSE: &str = "TS 24.302 7.2.2.1";
             m.require(!auth, CLAUSE, "AUTH payload, but EAP is to be used");
             m.require(address, CLAUSE, "CFG_REQUEST for an inner address missing");
-            let apn = m
+            let idr = m
                 .payloads
                 .iter()
                 .find_map(|p| identification(&p.body, true));
-            m.require(
-                apn.is_none_or(|i| i.id_type == Identification::FQDN),
-                CLAUSE,
-                "IDr with the APN is not ID_FQDN",
-            );
+            epc_identities(m, idi, idr);
         }
     }
 }

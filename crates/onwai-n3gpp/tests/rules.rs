@@ -80,8 +80,15 @@ fn configuration(cfg_type: u8) -> Body {
     })
 }
 
+const EPC_NAI: &str = "0234150999999999@nai.epc.mnc015.mcc234.3gppnetwork.org";
+const GUTI_NAI: &str = "tmsi06666666.pt12.set001.region48@nai.5gc.mnc015.mcc234.3gppnetwork.org";
+
 fn id(id_type: u8) -> Identification {
     Identification::new(id_type, b"id".to_vec())
+}
+
+fn nai(text: &str) -> Identification {
+    Identification::new(Identification::RFC822_ADDR, text.as_bytes().to_vec())
 }
 
 fn fivegs(n: FivegsNotify) -> Body {
@@ -187,7 +194,7 @@ fn trusted_and_epc_first_requests() {
         Access::Trusted5g,
         header(exchange::IKE_AUTH, REQUEST, 1),
         vec![
-            Body::IdInitiator(id(Identification::RFC822_ADDR)),
+            Body::IdInitiator(nai(GUTI_NAI)),
             auth(),
             configuration(Configuration::REQUEST),
             sa(3),
@@ -201,7 +208,7 @@ fn trusted_and_epc_first_requests() {
         Access::Epc,
         header(exchange::IKE_AUTH, REQUEST, 1),
         vec![
-            Body::IdInitiator(id(Identification::RFC822_ADDR)),
+            Body::IdInitiator(nai(EPC_NAI)),
             Body::IdResponder(id(Identification::FQDN)),
             configuration(Configuration::REQUEST),
             sa(3),
@@ -273,4 +280,85 @@ proptest! {
             }
         }
     }
+}
+
+/// The findings of a first IKE_AUTH request, or of a response, that holds only these identities, on the identities.
+fn identity_findings(access: Access, flags: u8, bodies: Vec<Body>) -> Vec<&'static str> {
+    let payloads: Vec<Payload> = bodies.into_iter().map(Into::into).collect();
+    check(access, &header(exchange::IKE_AUTH, flags, 1), &payloads)
+        .into_iter()
+        .map(|f| f.text)
+        .filter(|t| t.starts_with("IDi ") || t.starts_with("IDr ") && !t.ends_with("missing"))
+        .collect()
+}
+
+#[test]
+fn epc_identities_of_a_request() {
+    let sos = "0234150999999999@sos.nai.epc.mnc015.mcc234.3gppnetwork.org";
+    let apn = |name: &str| {
+        Body::IdResponder(Identification::new(
+            Identification::FQDN,
+            name.as_bytes().to_vec(),
+        ))
+    };
+    let run = |idi: &str, idr: &str| {
+        identity_findings(
+            Access::Epc,
+            REQUEST,
+            vec![Body::IdInitiator(nai(idi)), apn(idr)],
+        )
+    };
+    for (idi, idr) in [
+        (EPC_NAI, "internet"),
+        (sos, "EMERGENCY"),
+        ("imei219551288888888@sos.invalid", "EMERGENCY"),
+        // realms that say nothing about the username
+        ("abc@aaa1.nai.epc.mnc015.mcc234.3gppnetwork.org", "internet"),
+        ("user@example.com", "internet"),
+    ] {
+        assert!(run(idi, idr).is_empty(), "{idi} {idr}");
+    }
+    assert_eq!(run("user", "internet"), ["IDi is not a NAI"]);
+    assert_eq!(
+        run("user@nai.epc.mnc015.mcc234.3gppnetwork.org", "internet"),
+        ["IDi username does not fit its realm"]
+    );
+    assert_eq!(
+        run(EPC_NAI, "EMERGENCY"),
+        ["IDi is not an emergency NAI in an emergency session"]
+    );
+    assert_eq!(run(EPC_NAI, ""), ["IDr does not hold an APN"]);
+}
+
+#[test]
+fn trusted_and_gateway_identities() {
+    let suci = "type0.rid678.schid0.userid0999999999@nai.5gc.mnc015.mcc234.3gppnetwork.org";
+    for (text, ok) in [
+        (GUTI_NAI, true),
+        (suci, true),
+        (EPC_NAI, false),
+        ("x", false),
+    ] {
+        let found = identity_findings(
+            Access::Trusted5g,
+            REQUEST,
+            vec![Body::IdInitiator(nai(text))],
+        );
+        assert_eq!(found.is_empty(), ok, "{text}");
+    }
+    let idr = |id_type, data: &[u8]| Body::IdResponder(Identification::new(id_type, data.to_vec()));
+    let run = |access, body| identity_findings(access, RESPONSE, vec![body]);
+    for access in [Access::Untrusted5g, Access::Trusted5g] {
+        assert!(run(access, idr(Identification::IPV4_ADDR, &[192, 0, 2, 1])).is_empty());
+        assert!(run(access, idr(Identification::FQDN, b"n3iwf.example")).is_empty());
+        assert_eq!(
+            run(access, idr(Identification::IPV6_ADDR, &[0; 4])),
+            ["IDr is not an IP address or FQDN"]
+        );
+    }
+    assert!(run(Access::Epc, idr(Identification::FQDN, b"epdg.example")).is_empty());
+    assert_eq!(
+        run(Access::Epc, idr(Identification::IPV4_ADDR, &[192, 0, 2, 1])),
+        ["IDr is not ID_FQDN"]
+    );
 }
