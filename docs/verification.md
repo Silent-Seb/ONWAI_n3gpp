@@ -8,13 +8,13 @@ How the library is checked. The levels are below, followed by what has been run.
 | published test vectors | the primitives are used correctly (HMAC, AES-GCM, Diffie-Hellman) | the RFCs that carry vectors |
 | round trips, property tests, fuzzing | nothing is lost and no input makes the code panic | this repository |
 | Wireshark | a second reading of the messages; with the keys, that our encrypted payloads and ESP packets open | `tshark` |
-| a second IKEv2 implementation, run as a black box | a whole exchange interoperates: keys, AUTH, ESP | not done |
+| a second IKEv2 implementation, run as a black box | a whole exchange interoperates: keys, AUTH, ESP | strongSwan 6.0.4 |
 | captures from real equipment | what N3IWF, TNGF, ePDG and UEs really send | none yet |
 
 ## Limits known in advance
 
-* RFC 7296 gives no test vectors for the key schedule or AUTH. Until an exchange with another implementation is captured, those are
-  only checked against our own reading of the text.
+* RFC 7296 gives no test vectors for the key schedule or AUTH. What the strongSwan exchange below does not cover is only checked
+  against our own reading of the text.
 * The 3GPP parts (EAP-5G, the notify payloads of TS 24.502 and TS 24.302) are not expected to be known to a general IKEv2
   implementation, and no Wireshark fields for EAP-5G were found (version 4.6.9). For them there are only the vectors until captures
   of real equipment exist.
@@ -22,8 +22,6 @@ How the library is checked. The levels are below, followed by what has been run.
 
 ## Needed from outside
 
-* A second IKEv2 implementation on this host (strongSwan is the candidate; installing it needs `sudo`), with the two ends in network
-  namespaces and its keys logged, for PSK, certificate and EAP-AKA exchanges.
 * Captures of an untrusted non-3GPP registration (N3IWF) or an ePDG attachment from a lab, with their keys.
 
 ## Gates of every commit
@@ -63,3 +61,29 @@ TShark 4.6.9, given the keys in its IKEv2 decryption table and ESP SA table, was
 A separate capture of IKE messages and fragments with AES-GCM-256 (12 and 16-octet ICVs) was accepted the same way. Wireshark
 shows the GRE packet as a possible keepalive because TS 24.502 sets its protocol type to zero, and has no dissector for EAP-5G;
 it does not check AUTH values.
+
+## strongSwan
+
+Run on 2027-01-02 against strongSwan 6.0.4 (Ubuntu), all ten scenarios passing. The library plays the UE
+(`crates/onwai-n3gpp/examples/strongswan.rs`), the daemon of the host is the gateway, both on 127.0.0.1 with ESP in UDP:
+
+```sh
+sudo tools/strongswan_interop.sh up
+cargo run -p onwai-n3gpp --example strongswan
+sudo tools/strongswan_interop.sh down
+```
+
+Each scenario runs IKE_SA_INIT and IKE_AUTH, sends an ICMP echo through the Child SA and opens the kernel's reply, rekeys the Child
+SA, rekeys the IKE SA, gets an answer under the new keys and deletes the SA. Covered:
+
+* encryption and integrity of IKE and ESP: AES-CBC-128, 192 and 256 with HMAC-SHA1, SHA2-256, SHA2-384 or SHA2-512, and
+  AES-GCM-128 and 256 (16-octet ICV), with and without extended sequence numbers;
+* PRF HMAC-SHA1, SHA2-256, SHA2-384, SHA2-512; MODP 2048, ECP256, ECP384, Curve25519;
+* AUTH: shared key in both directions; the gateway's certificate signature with RSA (methods 1 and 14) and ECDSA P-256 (methods 9
+  and 14);
+* Child SA rekeying with and without its own Diffie-Hellman exchange, IKE SA rekeying;
+* fragments in both directions (RFC 7383).
+
+Not covered: strongSwan as the initiator, a signature made by this library, EAP (so no AUTH from an MSK), NULL encryption, cookies,
+MOBIKE, and everything specific to 3GPP.
+

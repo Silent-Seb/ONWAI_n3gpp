@@ -5,6 +5,7 @@
 | vectors, round trips, receive rules, property tests | `cargo test --workspace --all-features` |
 | fuzzing (nightly) | `cargo +nightly fuzz run decode`, `... authenticated`, `... capture` |
 | against Wireshark | see [`verification.md`](verification.md) |
+| against strongSwan (needs `sudo`) | `tools/strongswan_interop.sh`, then `cargo run -p onwai-n3gpp --example strongswan`; see [`verification.md`](verification.md) |
 
 The fuzz targets:
 

@@ -4,7 +4,8 @@ A Rust library for **non-3GPP access** to the 4G and 5G core: what runs between 
 **TNGF** (5GS, TS 24.502) or the **ePDG** (EPS, TS 24.302). That is IKEv2 (RFC 7296), EAP inside it, IPsec ESP, and the framing of
 NAS and user data inside the tunnels.
 
-**Status:** the planned steps are done. Nothing has yet been run against a second IKEv2 implementation or real equipment; see
+**Status:** the planned steps are done. IKEv2 and ESP interoperate with strongSwan in the exchanges tried, as its initiator;
+nothing has been run against real equipment. See
 [`docs/open-items.md`](docs/open-items.md) and [`docs/verification.md`](docs/verification.md).
 
 ## Scope
@@ -147,7 +148,7 @@ One commit for each step. Each step ends with its tests and the gates below.
 - [x] **11. Receive rules**: RFC 7296 error handling and the contents TS 24.502 and TS 24.302 require of each message.
 - [x] **12. Facade and tool**: `onwai-n3gpp decode | pcap`, opening captures with the keys.
 - [x] **13. Verification against independent sources** (see [`docs/verification.md`](docs/verification.md)): Wireshark,
-  OpenSSL and Python; no second IKEv2 implementation yet.
+  OpenSSL and Python; strongSwan, added 2027-01-02.
 - [x] **14. Hardening**: fuzz targets, property tests, documentation.
 
 Steps 1 to 8 give an IKEv2 and EAP library that can read a real attachment; 9 and 10 add the traffic inside it.
