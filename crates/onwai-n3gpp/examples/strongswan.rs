@@ -7,6 +7,8 @@
 //! sudo tools/strongswan_interop.sh down
 //! ```
 //!
+//! The UE authenticates with the pre-shared key, or in some scenarios with a certificate.
+//!
 //! Each scenario runs IKE_SA_INIT and IKE_AUTH, sends an ICMP echo through the Child SA and opens the reply, rekeys the Child SA
 //! with a new Diffie-Hellman exchange, rekeys the IKE SA, and deletes it. The gateway accepts our AUTH and our packets only if
 //! our keys are its keys, and we check its AUTH and integrity values the same way.
@@ -17,7 +19,10 @@ use std::io::Read;
 use std::net::{Ipv4Addr, UdpSocket};
 use std::time::Duration;
 
-use onwai_n3gpp::n3_crypto::auth_payload::{PublicKey, shared_key, verify_shared_key};
+use onwai_n3gpp::n3_crypto::auth_payload::{
+    METHOD_DIGITAL_SIGNATURE, METHOD_ECDSA_256, METHOD_ECDSA_384, PrivateKey, PublicKey,
+    shared_key, verify_shared_key,
+};
 use onwai_n3gpp::n3_crypto::cipher::Cipher;
 use onwai_n3gpp::n3_crypto::dh::{Group, KeyPair};
 use onwai_n3gpp::n3_crypto::keys::{Exchange, IkeKeys};
@@ -27,8 +32,8 @@ use onwai_n3gpp::n3_crypto::{Zeroizing, signed_octets};
 use onwai_n3gpp::n3_data::ip;
 use onwai_n3gpp::n3_esp::{Inbound, NEXT_IPV4, Outbound, udp};
 use onwai_n3gpp::n3_ike::{
-    Authentication, Body, Delete, Header, Identification, KeyExchange, Message, Notify, Payload,
-    Proposal, Selector, Transform, exchange,
+    Authentication, Body, CertData, Delete, Header, Identification, KeyExchange, Message, Notify,
+    Payload, Proposal, Selector, Transform, exchange,
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -41,6 +46,7 @@ const INNER_GW: Ipv4Addr = Ipv4Addr::new(10, 99, 0, 1);
 const NAT_DETECTION_SOURCE_IP: u16 = 16388;
 const NAT_DETECTION_DESTINATION_IP: u16 = 16389;
 const REKEY_SA: u16 = 16393;
+const AUTHENTICATION_FAILED: u16 = 24;
 const FRAGMENTATION_SUPPORTED: u16 = 16430;
 const SIGNATURE_HASH_ALGORITHMS: u16 = 16431;
 
@@ -63,6 +69,17 @@ impl Algorithms {
     }
 }
 
+/// The UE authenticates with a certificate and a signature made by the library, not with the pre-shared key.
+#[derive(Clone, Copy)]
+struct Certificate {
+    /// `p256` or `p384`.
+    curve: &'static str,
+    /// AUTH method: 9 or 10 for the curve, or 14.
+    method: u8,
+    /// Sign with a key that is not the certificate's: the gateway must refuse.
+    wrong_key: bool,
+}
+
 struct Scenario {
     name: &'static str,
     /// `psk`, `rsa` or `ec`: how the gateway authenticates.
@@ -76,6 +93,7 @@ struct Scenario {
     fragment: Option<usize>,
     /// Offer the hashes of RFC 7427, so that the gateway signs with method 14.
     signature_hashes: bool,
+    ue: Option<Certificate>,
 }
 
 const fn cbc(bits: u16, integrity: u16) -> Algorithms {
@@ -103,6 +121,17 @@ fn scenarios() -> Vec<Scenario> {
         extended_sequence_numbers: false,
         fragment: None,
         signature_hashes: true,
+        ue: None,
+    };
+    let certificate = |name, curve, method, wrong_key| Scenario {
+        name,
+        gateway: "ec",
+        ue: Some(Certificate {
+            curve,
+            method,
+            wrong_key,
+        }),
+        ..base
     };
     vec![
         Scenario { ..base },
@@ -171,6 +200,36 @@ fn scenarios() -> Vec<Scenario> {
             signature_hashes: false,
             ..base
         },
+        certificate(
+            "UE certificate P-256, method 14",
+            "p256",
+            METHOD_DIGITAL_SIGNATURE,
+            false,
+        ),
+        certificate(
+            "UE certificate P-256, method 9",
+            "p256",
+            METHOD_ECDSA_256,
+            false,
+        ),
+        certificate(
+            "UE certificate P-384, method 14",
+            "p384",
+            METHOD_DIGITAL_SIGNATURE,
+            false,
+        ),
+        certificate(
+            "UE certificate P-384, method 10",
+            "p384",
+            METHOD_ECDSA_384,
+            false,
+        ),
+        certificate(
+            "UE certificate P-256, signed with another key: refused",
+            "p256",
+            METHOD_DIGITAL_SIGNATURE,
+            true,
+        ),
     ]
 }
 
@@ -178,6 +237,44 @@ fn random<const N: usize>() -> Result<[u8; N]> {
     let mut out = [0; N];
     File::open("/dev/urandom")?.read_exact(&mut out)?;
     Ok(out)
+}
+
+/// A file the setup script left for the client.
+fn test_file(name: &str) -> Result<Vec<u8>> {
+    let path = format!("{}/../../target/interop/{name}", env!("CARGO_MANIFEST_DIR"));
+    std::fs::read(&path).map_err(|e| {
+        format!("cannot read {path}: {e}; run `sudo tools/strongswan_interop.sh up` first").into()
+    })
+}
+
+fn unhex(text: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+    let text = std::str::from_utf8(text)?.trim();
+    let octets = (0..text.len() / 2)
+        .map(|i| u8::from_str_radix(&text[2 * i..2 * i + 2], 16))
+        .collect::<std::result::Result<Vec<u8>, _>>()?;
+    Ok(Zeroizing::new(octets))
+}
+
+/// The UE's certificate payload and its AUTH over `signed`.
+fn sign(ue: Certificate, signed: &[u8]) -> Result<(CertData, Authentication)> {
+    let data = test_file(&format!("ue-{}.der", ue.curve))?;
+    let mut scalar = unhex(&Zeroizing::new(test_file(&format!(
+        "ue-{}.scalar",
+        ue.curve
+    ))?))?;
+    if ue.wrong_key {
+        // a random value below the group order
+        scalar = Zeroizing::new(random::<32>()?.to_vec());
+        scalar[0] &= 0x7F;
+    }
+    let certificate = CertData {
+        encoding: CertData::X509_SIGNATURE,
+        data,
+    };
+    Ok((
+        certificate,
+        PrivateKey::from_scalar(&scalar)?.sign(ue.method, signed)?,
+    ))
 }
 
 fn payloads(bodies: Vec<Body>) -> Vec<Payload> {
@@ -477,7 +574,7 @@ fn run(s: &Scenario, psk: &[u8]) -> Result<()> {
     // IKE_AUTH
     let idi = Identification::new(
         Identification::RFC822_ADDR,
-        format!("ue-{}@onwai.test", s.gateway).into_bytes(),
+        format!("ue-{}@onwai.test", s.ue.map_or(s.gateway, |u| u.curve)).into_bytes(),
     );
     let gateway_name = match s.gateway {
         "psk" => "gw.onwai.test".to_string(),
@@ -487,18 +584,33 @@ fn run(s: &Scenario, psk: &[u8]) -> Result<()> {
     let signed = signed_octets(suite.prf, &init, &nonce_r, &ike.keys.sk_pi, &idi.body());
     let spi_in = u32::from_be_bytes(random()?) | 0x100;
     let [tsi, tsr] = selectors();
-    let got = ike.request(
-        exchange::IKE_AUTH,
-        vec![
-            Body::IdInitiator(idi),
-            Body::IdResponder(idr),
-            Body::Authentication(shared_key(suite.prf, psk, &signed)),
-            proposal(Proposal::ESP, &spi_in.to_be_bytes(), esp_transforms(s)),
-            tsi,
-            tsr,
-        ],
-        s.fragment,
-    )?;
+    let (certificate, auth) = match s.ue {
+        Some(ue) => {
+            let (certificate, auth) = sign(ue, &signed)?;
+            (Some(certificate), auth)
+        }
+        None => (None, shared_key(suite.prf, psk, &signed)),
+    };
+    let mut bodies = vec![Body::IdInitiator(idi)];
+    bodies.extend(certificate.map(Body::Certificate));
+    bodies.extend([
+        Body::IdResponder(idr),
+        Body::Authentication(auth),
+        proposal(Proposal::ESP, &spi_in.to_be_bytes(), esp_transforms(s)),
+        tsi,
+        tsr,
+    ]);
+    let got = ike.request(exchange::IKE_AUTH, bodies, s.fragment)?;
+    if s.ue.is_some_and(|u| u.wrong_key) {
+        let refused = got
+            .iter()
+            .any(|p| matches!(&p.body, Body::Notify(n) if n.message_type == AUTHENTICATION_FAILED));
+        if !refused {
+            return Err("the gateway did not refuse the wrong signature".into());
+        }
+        println!("    IKE_AUTH: refused with AUTHENTICATION_FAILED");
+        return Ok(());
+    }
     let idr = find(&got, "IDr", |b| match b {
         Body::IdResponder(i) => Some(i),
         _ => None,
@@ -633,16 +745,7 @@ fn run(s: &Scenario, psk: &[u8]) -> Result<()> {
 }
 
 fn main() -> Result<()> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/interop/psk");
-    let text = Zeroizing::new(std::fs::read_to_string(path).map_err(|e| {
-        format!("cannot read {path}: {e}; run `sudo tools/strongswan_interop.sh up` first")
-    })?);
-    let hex = text.trim();
-    let psk = Zeroizing::new(
-        (0..hex.len() / 2)
-            .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16))
-            .collect::<std::result::Result<Vec<u8>, _>>()?,
-    );
+    let psk = unhex(&Zeroizing::new(test_file("psk")?))?;
     let mut failed = 0;
     let all = scenarios();
     for s in &all {

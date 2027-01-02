@@ -22,4 +22,5 @@
 - `onwai_n3gpp::suci`: SUCI usernames are decoded with `sec-suci`; the ONWAI_security pin moved to fb2a9d4.
 - Receive rules for the contents of IDi and IDr: the NAI and APN towards an ePDG, the 5G-GUTI or SUCI NAI towards a TNGF, and the
   gateway's identity.
-- Interoperability run against strongSwan: the `strongswan` example and `tools/strongswan_interop.sh`.
+- Interoperability run against strongSwan: the `strongswan` example and `tools/strongswan_interop.sh`, including UE certificate
+  authentication with signatures made by the library.

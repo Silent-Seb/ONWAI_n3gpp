@@ -4,8 +4,7 @@
 * `onwai_n3gpp::suci` passes the realm of a network specific, GCI or GLI SUCI as the NAI writes it, and the caller says whether an MNC
   has 2 digits.
 * TS 23.003 28.7.9.2 writes `5g-nswo` in its SNPN forms and `5gc-nswo` in its examples: both are read, `5gc-nswo` is written.
-* The strongSwan exchange (see [`verification.md`](verification.md)) does not cover strongSwan as the initiator, a signature made by
-  this library, or EAP.
+* The strongSwan exchange (see [`verification.md`](verification.md)) does not cover strongSwan as the initiator or EAP.
 * No capture of non-3GPP access exists yet (see [`verification.md`](verification.md)).
 * NAS-coded values are decoded with ONWAI_NAS (`onwai_n3gpp::nas`), except the NBIFOM parameter list and the ATSSS response, which
   have no codec there and stay octets. NAS messages are named, not verified or deciphered.

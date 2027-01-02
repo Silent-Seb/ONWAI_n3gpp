@@ -64,7 +64,7 @@ it does not check AUTH values.
 
 ## strongSwan
 
-Run on 2027-01-02 against strongSwan 6.0.4 (Ubuntu), all ten scenarios passing. The library plays the UE
+Run on 2027-01-03 against strongSwan 6.0.4 (Ubuntu), all fifteen scenarios passing. The library plays the UE
 (`crates/onwai-n3gpp/examples/strongswan.rs`), the daemon of the host is the gateway, both on 127.0.0.1 with ESP in UDP:
 
 ```sh
@@ -81,9 +81,11 @@ SA, rekeys the IKE SA, gets an answer under the new keys and deletes the SA. Cov
 * PRF HMAC-SHA1, SHA2-256, SHA2-384, SHA2-512; MODP 2048, ECP256, ECP384, Curve25519;
 * AUTH: shared key in both directions; the gateway's certificate signature with RSA (methods 1 and 14) and ECDSA P-256 (methods 9
   and 14);
+* AUTH signed by this library and verified by strongSwan: ECDSA P-256 (methods 9 and 14) and P-384 (methods 10 and 14), with the
+  certificate in a CERT payload; a signature made with another key is refused with AUTHENTICATION_FAILED;
 * Child SA rekeying with and without its own Diffie-Hellman exchange, IKE SA rekeying;
 * fragments in both directions (RFC 7383).
 
-Not covered: strongSwan as the initiator, a signature made by this library, EAP (so no AUTH from an MSK), NULL encryption, cookies,
+Not covered: strongSwan as the initiator, EAP (so no AUTH from an MSK), NULL encryption, cookies,
 MOBIKE, and everything specific to 3GPP.
 
