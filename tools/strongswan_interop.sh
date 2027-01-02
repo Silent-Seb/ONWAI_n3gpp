@@ -1,10 +1,10 @@
 #!/bin/sh
-# Prepares the strongSwan daemon of this host as the gateway for `cargo run --example strongswan`, and undoes it.
+# Prepares the strongSwan daemon of this host as the other end for `cargo run --example strongswan`, and undoes it.
 #
 #   sudo tools/strongswan_interop.sh up      before the run
 #   sudo tools/strongswan_interop.sh down    after it
 #
-# `up` adds to /etc/swanctl connections that only 127.0.0.1 can use, test keys made here and now, and an XFRM interface
+# `up` adds to /etc/swanctl connections that only loopback addresses can use, test keys made here and now, and an XFRM interface
 # (Linux applies no IPsec to the loopback interface) with the gateway's inner address. It leaves the pre-shared key and the
 # UE's certificates and private keys in target/interop/, readable by the user who ran sudo. `down` removes all of it.
 set -eu
@@ -20,6 +20,8 @@ out=$(cd "$(dirname "$0")/.." && pwd)/target/interop
 down() {
     rm -f "$conf" "$swan"/x509/onwai-interop-*.pem "$swan"/x509ca/onwai-interop-*.pem "$swan"/private/onwai-interop-*.pem
     ip link del "$link" 2>/dev/null || true
+    ip addr del 127.0.0.2/32 dev lo 2>/dev/null || true
+    nft delete table ip onwai_interop 2>/dev/null || true
 }
 
 case "${1:-}" in
@@ -29,6 +31,9 @@ down)
     swanctl --terminate --ike onwai-ec --force >/dev/null 2>&1 || true
     swanctl --terminate --ike onwai-p256 --force >/dev/null 2>&1 || true
     swanctl --terminate --ike onwai-p384 --force >/dev/null 2>&1 || true
+    for n in $(seq 1 9); do
+        swanctl --terminate --ike "onwai-resp-$n" --force >/dev/null 2>&1 || true
+    done
     down
     swanctl --load-all --noprompt >/dev/null
     rm -f "$out/psk" "$out"/ue-*
@@ -121,6 +126,50 @@ connection() {
 CONN
 }
 
+# A connection the daemon starts, towards the client (see the NAT rule below), when something is sent to 10.99.1.N (a trap policy).
+# N, IKE proposal, ESP proposal, the daemon's authentication, identity and local line, the client's authentication and identity,
+# IKE and Child rekey times
+initiating() {
+    cat <<CONN
+    onwai-resp-$1 {
+        version = 2
+        local_addrs = 127.0.0.2
+        remote_addrs = 127.0.0.1
+        remote_port = 15500
+        proposals = $2
+        encap = yes
+        fragmentation = yes
+        send_certreq = no
+        send_cert = always
+        unique = never
+        rekey_time = $9
+        rand_time = 0
+        local {
+            auth = $4
+            id = $5
+            $6
+        }
+        remote {
+            auth = $7
+            id = $8
+        }
+        children {
+            net {
+                local_ts = 10.99.1.254/32
+                remote_ts = 10.99.1.$1/32
+                esp_proposals = $3
+                start_action = trap
+                if_id_in = 79
+                if_id_out = 79
+                rekey_time = ${10}
+                life_time = 120
+                rand_time = 0
+            }
+        }
+    }
+CONN
+}
+
 {
     echo "connections {"
     connection psk psk gw.onwai.test "" psk
@@ -128,6 +177,17 @@ CONN
     connection ec pubkey gw-ec.onwai.test "certs = onwai-interop-ec.pem" psk
     connection p256 pubkey gw-ec.onwai.test "certs = onwai-interop-ec.pem" pubkey
     connection p384 pubkey gw-ec.onwai.test "certs = onwai-interop-ec.pem" pubkey
+    ue=ue-psk@onwai.test
+    one=aes256-sha256-ecp256
+    initiating 1 $one $one psk gw.onwai.test "" psk $ue 8 4
+    initiating 2 aes128gcm16-prfsha384-ecp384 aes128gcm16-ecp384 psk gw.onwai.test "" psk $ue 8 4
+    initiating 3 aes256gcm16-prfsha512-x25519 aes256gcm16-esn psk gw.onwai.test "" psk $ue 0 0
+    initiating 4 aes128-sha1-modp2048 aes128-sha1 psk gw.onwai.test "" psk $ue 8 4
+    initiating 5 $one aes256-sha256 pubkey gw-rsa.onwai.test "certs = onwai-interop-rsa.pem" psk $ue 0 0
+    initiating 6 $one aes256-sha256 pubkey gw-ec.onwai.test "certs = onwai-interop-ec.pem" psk $ue 0 0
+    initiating 7 $one aes256-sha256 psk gw.onwai.test "" pubkey ue-p256@onwai.test 0 0
+    initiating 8 $one aes256-sha256 psk gw.onwai.test "" pubkey ue-p384@onwai.test 0 0
+    initiating 9 $one aes256-sha256 psk gw.onwai.test "" pubkey ue-p256@onwai.test 0 0
     echo "}"
     echo "secrets {"
     echo "    ike-onwai {"
@@ -144,6 +204,21 @@ ip link add "$link" type xfrm dev lo if_id 79
 ip addr add 10.99.0.1/32 dev "$link"
 ip link set "$link" up
 ip route add 10.99.0.2/32 dev "$link" src 10.99.0.1
+# the inner and outer addresses of the connections the daemon starts
+ip addr add 10.99.1.254/32 dev "$link"
+ip route add 10.99.1.0/24 dev "$link" src 10.99.1.254
+ip addr add 127.0.0.2/32 dev lo
+# With `remote_port` not 500 the daemon starts on port 4500 with the non-ESP marker, but a trap still sends to 4500, which the
+# daemon itself holds. So what these connections send there is redirected to the client's port; connection tracking translates
+# the answers back
+nft -f - <<NFT
+table ip onwai_interop {
+    chain output {
+        type nat hook output priority -100;
+        ip saddr 127.0.0.2 ip daddr 127.0.0.1 udp dport 4500 dnat to 127.0.0.1:15500
+    }
+}
+NFT
 
 swanctl --load-all --noprompt
 

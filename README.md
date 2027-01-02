@@ -4,7 +4,7 @@ A Rust library for **non-3GPP access** to the 4G and 5G core: what runs between 
 **TNGF** (5GS, TS 24.502) or the **ePDG** (EPS, TS 24.302). That is IKEv2 (RFC 7296), EAP inside it, IPsec ESP, and the framing of
 NAS and user data inside the tunnels.
 
-**Status:** the planned steps are done. IKEv2 and ESP interoperate with strongSwan in the exchanges tried, as its initiator;
+**Status:** the planned steps are done. IKEv2 and ESP interoperate with strongSwan in the exchanges tried, as initiator and as responder;
 nothing has been run against real equipment. See
 [`docs/open-items.md`](docs/open-items.md) and [`docs/verification.md`](docs/verification.md).
 

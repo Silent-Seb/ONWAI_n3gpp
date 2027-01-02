@@ -1,84 +1,28 @@
-//! An exchange with the strongSwan daemon of this host, the library playing the UE. It is a test of the library against a second
-//! implementation, not an IKE client: no retransmission, no timers, no state machine beyond the script below.
-//!
-//! ```text
-//! sudo tools/strongswan_interop.sh up
-//! cargo run -p onwai-n3gpp --example strongswan
-//! sudo tools/strongswan_interop.sh down
-//! ```
-//!
-//! The UE authenticates with the pre-shared key, or in some scenarios with a certificate.
-//!
-//! Each scenario runs IKE_SA_INIT and IKE_AUTH, sends an ICMP echo through the Child SA and opens the reply, rekeys the Child SA
-//! with a new Diffie-Hellman exchange, rekeys the IKE SA, and deletes it. The gateway accepts our AUTH and our packets only if
-//! our keys are its keys, and we check its AUTH and integrity values the same way.
+//! strongSwan as the gateway: the library is the UE and starts every exchange.
 
-use std::error::Error;
-use std::fs::File;
-use std::io::Read;
 use std::net::{Ipv4Addr, UdpSocket};
 use std::time::Duration;
 
 use onwai_n3gpp::n3_crypto::auth_payload::{
-    METHOD_DIGITAL_SIGNATURE, METHOD_ECDSA_256, METHOD_ECDSA_384, PrivateKey, PublicKey,
-    shared_key, verify_shared_key,
+    METHOD_DIGITAL_SIGNATURE, METHOD_ECDSA_256, METHOD_ECDSA_384, PublicKey, shared_key,
+    verify_shared_key,
 };
-use onwai_n3gpp::n3_crypto::cipher::Cipher;
 use onwai_n3gpp::n3_crypto::dh::{Group, KeyPair};
 use onwai_n3gpp::n3_crypto::keys::{Exchange, IkeKeys};
 use onwai_n3gpp::n3_crypto::protect::{Content, Reassembly};
+use onwai_n3gpp::n3_crypto::signed_octets;
 use onwai_n3gpp::n3_crypto::suite::{self, Suite};
-use onwai_n3gpp::n3_crypto::{Zeroizing, signed_octets};
-use onwai_n3gpp::n3_data::ip;
-use onwai_n3gpp::n3_esp::{Inbound, NEXT_IPV4, Outbound, udp};
+use onwai_n3gpp::n3_esp::udp;
 use onwai_n3gpp::n3_ike::{
-    Authentication, Body, CertData, Delete, Header, Identification, KeyExchange, Message, Notify,
-    Payload, Proposal, Selector, Transform, exchange,
+    Authentication, Body, Delete, Header, Identification, KeyExchange, Message, Notify, Payload,
+    Proposal, Selector, Transform, exchange,
 };
 
-type Result<T> = std::result::Result<T, Box<dyn Error>>;
+use crate::common::*;
 
 const GATEWAY: &str = "127.0.0.1:4500";
 const INNER_UE: Ipv4Addr = Ipv4Addr::new(10, 99, 0, 2);
 const INNER_GW: Ipv4Addr = Ipv4Addr::new(10, 99, 0, 1);
-
-// notification types (RFC 7296 §3.10.1, RFC 7383, RFC 7427)
-const NAT_DETECTION_SOURCE_IP: u16 = 16388;
-const NAT_DETECTION_DESTINATION_IP: u16 = 16389;
-const REKEY_SA: u16 = 16393;
-const AUTHENTICATION_FAILED: u16 = 24;
-const FRAGMENTATION_SUPPORTED: u16 = 16430;
-const SIGNATURE_HASH_ALGORITHMS: u16 = 16431;
-
-/// Transform IDs of one SA: encryption with its key bits, integrity (none with an AEAD).
-#[derive(Clone, Copy)]
-struct Algorithms {
-    encryption: (u16, u16),
-    integrity: Option<u16>,
-}
-
-impl Algorithms {
-    fn transforms(self) -> Vec<Transform> {
-        let mut t = vec![Transform::with_key_length(
-            Transform::ENCR,
-            self.encryption.0,
-            self.encryption.1,
-        )];
-        t.extend(self.integrity.map(|i| Transform::new(Transform::INTEG, i)));
-        t
-    }
-}
-
-/// The UE authenticates with a certificate and a signature made by the library, not with the pre-shared key.
-#[derive(Clone, Copy)]
-struct Certificate {
-    /// `p256` or `p384`.
-    curve: &'static str,
-    /// AUTH method: 9 or 10 for the curve, or 14.
-    method: u8,
-    /// Sign with a key that is not the certificate's: the gateway must refuse.
-    wrong_key: bool,
-}
 
 struct Scenario {
     name: &'static str,
@@ -94,20 +38,6 @@ struct Scenario {
     /// Offer the hashes of RFC 7427, so that the gateway signs with method 14.
     signature_hashes: bool,
     ue: Option<Certificate>,
-}
-
-const fn cbc(bits: u16, integrity: u16) -> Algorithms {
-    Algorithms {
-        encryption: (12, bits),
-        integrity: Some(integrity),
-    }
-}
-
-const fn gcm(bits: u16) -> Algorithms {
-    Algorithms {
-        encryption: (20, bits),
-        integrity: None,
-    }
 }
 
 fn scenarios() -> Vec<Scenario> {
@@ -233,67 +163,6 @@ fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-fn random<const N: usize>() -> Result<[u8; N]> {
-    let mut out = [0; N];
-    File::open("/dev/urandom")?.read_exact(&mut out)?;
-    Ok(out)
-}
-
-/// A file the setup script left for the client.
-fn test_file(name: &str) -> Result<Vec<u8>> {
-    let path = format!("{}/../../target/interop/{name}", env!("CARGO_MANIFEST_DIR"));
-    std::fs::read(&path).map_err(|e| {
-        format!("cannot read {path}: {e}; run `sudo tools/strongswan_interop.sh up` first").into()
-    })
-}
-
-fn unhex(text: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
-    let text = std::str::from_utf8(text)?.trim();
-    let octets = (0..text.len() / 2)
-        .map(|i| u8::from_str_radix(&text[2 * i..2 * i + 2], 16))
-        .collect::<std::result::Result<Vec<u8>, _>>()?;
-    Ok(Zeroizing::new(octets))
-}
-
-/// The UE's certificate payload and its AUTH over `signed`.
-fn sign(ue: Certificate, signed: &[u8]) -> Result<(CertData, Authentication)> {
-    let data = test_file(&format!("ue-{}.der", ue.curve))?;
-    let mut scalar = unhex(&Zeroizing::new(test_file(&format!(
-        "ue-{}.scalar",
-        ue.curve
-    ))?))?;
-    if ue.wrong_key {
-        // a random value below the group order
-        scalar = Zeroizing::new(random::<32>()?.to_vec());
-        scalar[0] &= 0x7F;
-    }
-    let certificate = CertData {
-        encoding: CertData::X509_SIGNATURE,
-        data,
-    };
-    Ok((
-        certificate,
-        PrivateKey::from_scalar(&scalar)?.sign(ue.method, signed)?,
-    ))
-}
-
-fn payloads(bodies: Vec<Body>) -> Vec<Payload> {
-    bodies.into_iter().map(Payload::from).collect()
-}
-
-fn proposal(protocol_id: u8, spi: &[u8], transforms: Vec<Transform>) -> Body {
-    Body::SecurityAssociation(vec![Proposal {
-        number: 1,
-        protocol_id,
-        spi: spi.to_vec(),
-        transforms,
-    }])
-}
-
-fn notify(message_type: u16, data: Vec<u8>) -> Body {
-    Body::Notify(Notify::new(message_type, data))
-}
-
 fn selectors() -> [Body; 2] {
     let one = |address: Ipv4Addr| {
         vec![Selector::Range {
@@ -310,54 +179,12 @@ fn selectors() -> [Body; 2] {
     ]
 }
 
-/// The first payload `pick` takes; otherwise an error that names the notifications received instead.
-fn find<'a, T>(got: &'a [Payload], what: &str, pick: impl Fn(&'a Body) -> Option<T>) -> Result<T> {
-    got.iter().find_map(|p| pick(&p.body)).ok_or_else(|| {
-        let notifications: Vec<u16> = got
-            .iter()
-            .filter_map(|p| match &p.body {
-                Body::Notify(n) => Some(n.message_type),
-                _ => None,
-            })
-            .collect();
-        format!("no {what} in the response; notifications {notifications:?}").into()
-    })
-}
-
-fn chosen(got: &[Payload]) -> Result<&Proposal> {
-    find(got, "SA", |b| match b {
-        Body::SecurityAssociation(p) => p.first(),
-        _ => None,
-    })
-}
-
-fn nonce(got: &[Payload]) -> Result<&[u8]> {
-    find(got, "nonce", |b| match b {
-        Body::Nonce(n) => Some(n.as_slice()),
-        _ => None,
-    })
-}
-
-fn key_exchange(got: &[Payload]) -> Result<&KeyExchange> {
-    find(got, "KE", |b| match b {
-        Body::KeyExchange(k) => Some(k),
-        _ => None,
-    })
-}
-
 struct Ike {
     socket: UdpSocket,
     keys: IkeKeys,
     spi_i: [u8; 8],
     spi_r: [u8; 8],
     message_id: u32,
-}
-
-fn receive(socket: &UdpSocket) -> Result<Vec<u8>> {
-    let mut buffer = vec![0; 65535];
-    let n = socket.recv(&mut buffer)?;
-    buffer.truncate(n);
-    Ok(buffer)
 }
 
 impl Ike {
@@ -413,13 +240,6 @@ impl Ike {
     }
 }
 
-/// The two directions of a Child SA, as the UE uses them.
-struct Child {
-    spi_in: u32,
-    out: Outbound,
-    inbound: Inbound,
-}
-
 #[allow(clippy::too_many_arguments)]
 fn child(
     keys: &IkeKeys,
@@ -432,23 +252,15 @@ fn child(
 ) -> Result<Child> {
     let p = chosen(got)?;
     let spi_out = u32::from_be_bytes(p.spi.as_slice().try_into()?);
-    let algorithms = suite::protection(p)?;
-    let k = keys.child(algorithms, shared, nonce_i, nonce_r)?;
-    let esn = s.extended_sequence_numbers;
-    Ok(Child {
-        spi_in,
-        out: Outbound::new(
-            spi_out,
-            Cipher::new(algorithms, &k.initiator_to_responder)?,
-            esn,
-        ),
-        inbound: Inbound::new(
-            spi_in,
-            Cipher::new(algorithms, &k.responder_to_initiator)?,
-            esn,
-            64,
-        ),
-    })
+    child_sa(
+        keys,
+        suite::protection(p)?,
+        s.extended_sequence_numbers,
+        (spi_in, spi_out),
+        shared,
+        (nonce_i, nonce_r),
+        true,
+    )
 }
 
 fn esp_transforms(s: &Scenario) -> Vec<Transform> {
@@ -458,49 +270,6 @@ fn esp_transforms(s: &Scenario) -> Vec<Transform> {
         u16::from(s.extended_sequence_numbers),
     ));
     t
-}
-
-fn checksum(data: &[u8]) -> u16 {
-    let mut sum: u32 = data
-        .chunks(2)
-        .map(|c| u32::from(u16::from_be_bytes([c[0], *c.get(1).unwrap_or(&0)])))
-        .sum();
-    while sum > 0xFFFF {
-        sum = (sum & 0xFFFF) + (sum >> 16);
-    }
-    !(sum as u16)
-}
-
-/// An ICMP echo to the gateway's inner address through the SA, and its reply.
-fn ping(socket: &UdpSocket, sa: &mut Child) -> Result<()> {
-    let mut echo = vec![8, 0, 0, 0, 0x4F, 0x4E, 0, 1];
-    echo.extend_from_slice(b"ONWAI interoperability echo");
-    let sum = checksum(&echo);
-    echo[2..4].copy_from_slice(&sum.to_be_bytes());
-    let request = ip::Datagram {
-        source: INNER_UE.into(),
-        destination: INNER_GW.into(),
-        protocol: 1,
-        dscp: 0,
-        fragment: false,
-        payload: &echo,
-    }
-    .encode()?;
-    socket.send(&sa.out.seal_counted(NEXT_IPV4, &request)?)?;
-    loop {
-        let datagram = receive(socket).map_err(|e| format!("no ESP reply to the echo: {e}"))?;
-        let Some(udp::Datagram::Esp(packet)) = udp::classify(&datagram) else {
-            continue;
-        };
-        let opened = sa.inbound.open(packet)?;
-        let reply = ip::Datagram::decode(&opened.payload)?;
-        if reply.protocol == 1 && reply.payload.first() == Some(&0) {
-            if reply.payload.get(4..) != echo.get(4..) {
-                return Err("the echo reply does not carry our data".into());
-            }
-            return Ok(());
-        }
-    }
 }
 
 fn run(s: &Scenario, psk: &[u8]) -> Result<()> {
@@ -637,7 +406,7 @@ fn run(s: &Scenario, psk: &[u8]) -> Result<()> {
     }
     println!("    IKE_AUTH: gateway AUTH method {} verified", auth.method);
     let mut sa = child(&ike.keys, s, &got, spi_in, None, &nonce_i, &nonce_r)?;
-    ping(&ike.socket, &mut sa)?;
+    ping(&ike.socket, &mut sa, INNER_UE, INNER_GW)?;
     println!("    ESP: echo and reply through the first Child SA");
 
     // CREATE_CHILD_SA: rekey the Child SA, with its own Diffie-Hellman exchange
@@ -693,7 +462,7 @@ fn run(s: &Scenario, psk: &[u8]) -> Result<()> {
         spis: vec![sa.spi_in.to_be_bytes().to_vec()],
     };
     ike.request(exchange::INFORMATIONAL, vec![Body::Delete(delete)], None)?;
-    ping(&ike.socket, &mut new)?;
+    ping(&ike.socket, &mut new, INNER_UE, INNER_GW)?;
     println!(
         "    CREATE_CHILD_SA: Child SA rekeyed{}, echo and reply through the new one",
         if with_exchange { " with PFS" } else { "" }
@@ -744,20 +513,16 @@ fn run(s: &Scenario, psk: &[u8]) -> Result<()> {
     Ok(())
 }
 
-fn main() -> Result<()> {
-    let psk = unhex(&Zeroizing::new(test_file("psk")?))?;
-    let mut failed = 0;
+/// Runs every scenario; gives the number that passed and the number there are.
+pub fn run_all(psk: &[u8]) -> (usize, usize) {
     let all = scenarios();
+    let mut passed = 0;
     for s in &all {
         println!("{}", s.name);
-        if let Err(e) = run(s, &psk) {
-            println!("    FAILED: {e}");
-            failed += 1;
+        match run(s, psk) {
+            Ok(()) => passed += 1,
+            Err(e) => println!("    FAILED: {e}"),
         }
     }
-    println!("{} of {} scenarios passed", all.len() - failed, all.len());
-    if failed > 0 {
-        std::process::exit(1);
-    }
-    Ok(())
+    (passed, all.len())
 }

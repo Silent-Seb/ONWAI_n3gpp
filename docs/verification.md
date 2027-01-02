@@ -64,28 +64,36 @@ it does not check AUTH values.
 
 ## strongSwan
 
-Run on 2027-01-03 against strongSwan 6.0.4 (Ubuntu), all fifteen scenarios passing. The library plays the UE
-(`crates/onwai-n3gpp/examples/strongswan.rs`), the daemon of the host is the gateway, both on 127.0.0.1 with ESP in UDP:
+Run on 2027-01-03 against strongSwan 6.0.4 (Ubuntu), all 24 scenarios passing. The library is one end
+(`crates/onwai-n3gpp/examples/strongswan/`), the daemon of the host the other, both on loopback addresses with ESP in UDP:
 
 ```sh
 sudo tools/strongswan_interop.sh up
-cargo run -p onwai-n3gpp --example strongswan
+cargo run -p onwai-n3gpp --example strongswan     # both directions; `-- initiator` or `-- responder` for one
 sudo tools/strongswan_interop.sh down
 ```
 
-Each scenario runs IKE_SA_INIT and IKE_AUTH, sends an ICMP echo through the Child SA and opens the kernel's reply, rekeys the Child
-SA, rekeys the IKE SA, gets an answer under the new keys and deletes the SA. Covered:
+Root is needed only for the script. strongSwan starts an exchange when a datagram reaches the inner address of a trap policy,
+which the program sends; a NAT rule of the script brings the daemon's packets to it. A scenario that is cut off can leave an SA
+standing in the daemon, which then starts no other: run `up` again.
+
+**The library as initiator** (15 scenarios, the UE): IKE_SA_INIT and IKE_AUTH, an ICMP echo through the Child SA answered by the
+kernel, rekeying of the Child SA and of the IKE SA, an answer under the new keys, deletion.
+
+**The library as responder** (9 scenarios, the gateway): strongSwan starts the exchange; the library answers, sends the echo,
+answers the rekeyings strongSwan starts (in three scenarios) and deletes the IKE SA.
+
+Covered:
 
 * encryption and integrity of IKE and ESP: AES-CBC-128, 192 and 256 with HMAC-SHA1, SHA2-256, SHA2-384 or SHA2-512, and
   AES-GCM-128 and 256 (16-octet ICV), with and without extended sequence numbers;
 * PRF HMAC-SHA1, SHA2-256, SHA2-384, SHA2-512; MODP 2048, ECP256, ECP384, Curve25519;
-* AUTH: shared key in both directions; the gateway's certificate signature with RSA (methods 1 and 14) and ECDSA P-256 (methods 9
-  and 14);
-* AUTH signed by this library and verified by strongSwan: ECDSA P-256 (methods 9 and 14) and P-384 (methods 10 and 14), with the
-  certificate in a CERT payload; a signature made with another key is refused with AUTHENTICATION_FAILED;
-* Child SA rekeying with and without its own Diffie-Hellman exchange, IKE SA rekeying;
-* fragments in both directions (RFC 7383).
+* AUTH with the shared key, made and checked in both roles;
+* strongSwan's certificate signature checked by the library: RSA (methods 1 and 14) and ECDSA P-256 (methods 9 and 14);
+* the library's signature checked by strongSwan, with the certificate in a CERT payload: as initiator ECDSA P-256 (methods 9 and
+  14) and P-384 (methods 10 and 14), as responder P-256 (method 14) and P-384 (method 10); a signature made with another key is
+  refused with AUTHENTICATION_FAILED in both roles;
+* Child SA rekeying with and without its own Diffie-Hellman exchange and IKE SA rekeying, started by either end;
+* fragments sent and received in both roles (RFC 7383).
 
-Not covered: strongSwan as the initiator, EAP (so no AUTH from an MSK), NULL encryption, cookies,
-MOBIKE, and everything specific to 3GPP.
-
+Not covered: EAP (so no AUTH from an MSK), NULL encryption, cookies, MOBIKE, and everything specific to 3GPP.
